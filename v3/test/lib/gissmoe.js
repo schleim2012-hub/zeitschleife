@@ -6,20 +6,24 @@ const VOW={a:[800,1250],e:[430,2150],i:[300,2500],o:[470,820],u:[330,720],'ä':[
 function Voice(){this.ctx=null;}
 Voice.prototype.unlock=function(){
  const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
- if(!this.ctx){ const c=this.ctx=new AC(); this.out=c.createGain(); this.out.gain.value=0.9;
-  const comp=c.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4; this.out.connect(comp).connect(c.destination);
+ if(!this.ctx){ let c; try{ c=new AC({latencyHint:'playback'}); }catch(e){ c=new AC(); } this.ctx=c; this.vol=this.vol==null?1:this.vol; this.act=0; this.out=c.createGain(); this.out.gain.value=0.9*this.vol;
+  const comp=c.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4; this.comp=comp; this.out.connect(comp).connect(c.destination);
   const nb=this.nb=c.createBuffer(1,c.sampleRate,c.sampleRate), d=nb.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   const s=c.createBufferSource(); s.buffer=c.createBuffer(1,1,22050); s.connect(c.destination); s.start(0); }
- if(this.ctx.state!=='running') this.ctx.resume();
+ if(this.ctx.state!=='running'&&!this.hold&&!this._rs){ const p=this.ctx.resume(); if(p&&p.then){ this._rs=1; p.then(()=>{this._rs=0;},()=>{this._rs=0;}); } }
 };
+/* 3.3: Lautstärke + Begrenzung gleichzeitiger Synth-Stimmen (gegen Knacksen/Hängen bei Überlast) */
+Voice.prototype.setVol=function(v){ this.vol=Math.max(0,Math.min(1,v)); if(this.out) this.out.gain.setTargetAtTime(0.9*this.vol,this.ctx.currentTime,0.05); };
+Voice.prototype.busy=function(n){ return (this.act||0)>=(this.maxAct||36); };
+Voice.prototype._track=function(node){ this.act=(this.act||0)+1; let done=0; node.onended=()=>{ if(!done){done=1; this.act=Math.max(0,this.act-1);} }; };
 Voice.prototype.ok=function(){return !!this.ctx&&this.ctx.state==='running';};
 Voice.prototype.t=function(){return this.ctx?this.ctx.currentTime:0;};
-Voice.prototype.noise=function(t,dur,type,freq,amp,q){ const c=this.ctx; if(!c) return;
+Voice.prototype.noise=function(t,dur,type,freq,amp,q){ const c=this.ctx; if(!c||this.busy()) return;
  const s=c.createBufferSource(); s.buffer=this.nb; s.loop=true; const f=c.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q||0.8;
  const g=c.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(amp,t+Math.min(0.02,dur/3)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
- s.connect(f).connect(g).connect(this.out); s.start(t,Math.random()*0.5); s.stop(t+dur+0.05); return {f,g};
+ s.connect(f).connect(g).connect(this.out); s.start(t,Math.random()*0.5); s.stop(t+dur+0.05); this._track(s); return {f,g};
 };
-Voice.prototype.syl=function(t,dur,f0,f1,vow,o){ const c=this.ctx; if(!c) return; o=o||{};
+Voice.prototype.syl=function(t,dur,f0,f1,vow,o){ const c=this.ctx; if(!c||this.busy()) return; o=o||{};
  const F=VOW[vow]||VOW.a, k=o.fk||1.5, amp=o.amp||0.55;
  const osc=c.createOscillator(); osc.type='sawtooth'; osc.frequency.setValueAtTime(f0,t); osc.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+dur);
  const lfo=c.createOscillator(); lfo.frequency.value=o.vib||6.5; const lg=c.createGain(); lg.gain.value=f0*(o.vd||0.022); lfo.connect(lg).connect(osc.frequency);
@@ -29,7 +33,7 @@ Voice.prototype.syl=function(t,dur,f0,f1,vow,o){ const c=this.ctx; if(!c) return
  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=o.lp||5200;
  const sub=c.createOscillator(); sub.type='sine'; sub.frequency.setValueAtTime(f0,t); sub.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+dur); const sg=c.createGain(); sg.gain.value=o.sub||0.18;
  osc.connect(b1).connect(env); osc.connect(b2).connect(g2).connect(env); sub.connect(sg).connect(env); env.connect(lp).connect(this.out);
- [osc,lfo,sub].forEach(n=>{n.start(t); n.stop(t+dur+0.05);});
+ [osc,lfo,sub].forEach(n=>{n.start(t); n.stop(t+dur+0.05);}); this._track(osc);
  if(o.cons) this.noise(t-0.012,0.035,'highpass',o.cons==='s'?4200:2400,0.12);
 };
 function sylls(text){ return (text.toLowerCase().match(/[^aeiouäöüy]*[aeiouäöüy]+/g)||['a']).map(s=>({v:s.match(/[aeiouäöüy]/)[0],c:/^[^aeiouäöüy\s\-!?.,]/.test(s.replace(/^[\s\-!?.,…]+/,''))?(/s|z|c/.test(s[0])?'s':'k'):null})); }
@@ -229,7 +233,9 @@ const beakMat=new THREE.MeshPhysicalMaterial({color:0xd99a72,roughness:0.45,clea
   jaw.rotation.x=C.jaw*0.55; irisMat.emissive.setRGB(C.glow*0.9,C.glow*0.75,C.glow*0.3);
   paws.forEach((P,i)=>{ const s=i?1:-1; if(C.belly>C.paw&&C.belly>0.02){ const b=C.belly, w=Math.sin(t*5+(i?1.6:0))*0.025*b; P.visible=true; P.position.set(s*(0.30-0.17*b)+w,0.40-0.13*b+Math.cos(t*5+(i?1.6:0))*0.012*b,0.12+0.24*b); P.scale.setScalar(0.55+0.45*b); P.rotation.set(0,0,s*(0.6+0.5*b)); return; } const k=C.paw; P.visible=k>0.02; P.rotation.set(0,0,0); P.position.set(s*(0.30-0.20*k),0.40+0.33*k,0.12+0.24*k); P.scale.setScalar(0.55+0.45*k); P.rotation.z=s*(0.6-0.9*k); P.quaternion.premultiply(head.quaternion.clone().slerp(new THREE.Quaternion(),1-k)); }); blushM.opacity=C.blush*0.9;
  }
- return {geo:g,jaw,beak,irisMat,group,root,head,pick,picks:[pick,...head.children.flatMap(c=>c.children||[])],A,C,U,LM,update,eyes};
+ /* 3.3: Grafikstufe – weniger Fellschalen auf schwachen Geräten */
+ function setShells(n){ n=Math.max(4,Math.min(NS,n|0)); ig.instanceCount=n+1; pig.instanceCount=n+1; U.uN.value=n; return n; }
+ return {geo:g,jaw,beak,irisMat,group,root,head,pick,picks:[pick,...head.children.flatMap(c=>c.children||[])],A,C,U,LM,update,eyes,fur,setShells,NS};
 }
 window.GissMoe={create,Voice};
 })();

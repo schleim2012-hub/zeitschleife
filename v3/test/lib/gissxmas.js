@@ -19,7 +19,7 @@ const own=id=>!!(K&&XS().got[id]);
 function rng(s){ return ()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 function shuf(a,r){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 /* ---------- Sounds (ElevenLabs, test/lib/giss/xmas/) ---------- */
-const SND={}, SNDL=['door','glitter','jump','spring','rocket','coin','crack','fall','firework','knaller','sparkler','bells','m_purr','m_snore','m_munch','m_sneeze','m_splash','m_slurp','m_gulp','m_burp','m_drops']; let sndLoading=false;
+const SND={}, SNDL=['door','glitter','jump','spring','rocket','coin','crack','fall','firework','sparkler','bells','m_purr','m_snore','m_munch','m_sneeze','m_splash','m_slurp','m_gulp','m_burp','m_drops']; let sndLoading=false;
 function loadSnd(){ if(sndLoading||!K.V.ctx) return; sndLoading=true; SNDL.forEach(n=>fetch(K.base+'xmas/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>K.V.ctx.decodeAudioData(b)).then(buf=>{ SND[n]=buf; }).catch(e=>console.warn('xmas snd',n,e))); }
 function S(n,gain,o){ o=o||{}; const c=K.V.ctx, b=SND[n]; if(!c||!b) return null; try{ const s=c.createBufferSource(); s.buffer=b; s.loop=!!o.loop; if(o.rate) s.playbackRate.value=o.rate; const g=c.createGain(); g.gain.value=gain==null?0.8:gain; s.connect(g); g.connect(K.V.out||c.destination); s.start(c.currentTime+(o.at||0)); s.onended=()=>{ try{ g.disconnect(); }catch(e){} }; return {s,g,dur:b.duration/(o.rate||1)}; }catch(e){ return null; } }
 X.S=S;
@@ -397,7 +397,9 @@ function buildCal(){ if(cal) cal.remove(); const ov=el('div',''); ov.id='xcal'; 
   board.appendChild(d); });
  ov.appendChild(board); const hint=el('div','xhint'); ov.appendChild(hint); const cl=el('button','xclose','✕'); cl.onclick=()=>closeCal(); ov.appendChild(cl); ov.appendChild(musBtn());
  document.body.appendChild(ov); cal=ov; cal._hint=hint; cal._snow=snow; updHint(); return ov; }
-function updHint(){ if(!cal) return; const x=XS(), td=Math.min(24,today()); const left=[]; for(let n=1;n<=td;n++) if(!x.open[n]) left.push(n); cal._hint.textContent=td>=25||(td===24&&!left.length)?'Frohe Weihnachten! 🎄':left.length?('Heute darfst du Türchen '+left[left.length-1]+' öffnen!'+(left.length>1?' ('+(left.length-1)+' weitere warten noch)':'')):'Bis morgen! Dann wartet das nächste Türchen. ✨'; }
+function updHint(){ if(!cal) return; const x=XS(), td=Math.min(24,today()); const left=[]; for(let n=1;n<=td;n++) if(!x.open[n]) left.push(n); const past=left.filter(n=>n<td).length, nach=past?'Du hast noch '+past+' Türchen von den letzten Tagen nachzuholen!':'';
+ cal._hint.textContent=td>=25&&!left.length?'Frohe Weihnachten! 🎄':(td===24&&!left.length)?'Frohe Weihnachten! 🎄':!x.open[td]?('Heute darfst du Türchen '+td+' öffnen!'+(nach?' '+nach:'')):nach?nach:'Bis morgen! Dann wartet das nächste Türchen. ✨'; }
+X._hint=()=>{ updHint(); return cal&&cal._hint.textContent; };
 async function tapDoor(d,n){ if(calBusy) return; const x=XS();
  if(d.classList.contains('open')){ return showCard(n,true); }
  if(!canOpen(n)){ d.classList.remove('nope'); void d.offsetWidth; d.classList.add('nope'); K.toast('🔒 Türchen '+n+' gibt es erst am '+n+'. Dezember!'); try{ K.V.pop&&K.V.pop(); }catch(e){} return; }
@@ -424,17 +426,18 @@ async function recite(i){ const k=K, P0=POEMS[i]; if(k.st.mode==='sleep') await 
 let snowP=null, snowRaf=0;
 function snowLoop(){ if(!cal||!cal.classList.contains('show')){ snowRaf=0; return; } const c=cal._snow, d=1.5; if(c.width!==Math.round(innerWidth*d)){ c.width=Math.round(innerWidth*d); c.height=Math.round(innerHeight*d); snowP=null; } const x=c.getContext('2d'); if(!snowP){ snowP=Array.from({length:70},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:(0.6+Math.random()*2.2)*d,v:(14+Math.random()*30)*d,p:Math.random()*6})); }
  x.clearRect(0,0,c.width,c.height); x.fillStyle='rgba(255,255,255,.75)'; const t=performance.now()/1000; snowP.forEach(s=>{ s.y+=s.v/60; if(s.y>c.height+5){ s.y=-5; s.x=Math.random()*c.width; } x.beginPath(); x.arc(s.x+Math.sin(t+s.p)*8*d,s.y,s.r,0,7); x.fill(); }); snowRaf=requestAnimationFrame(snowLoop); }
-X.openCal=async function(){ if(!season()) return; try{ await document.fonts.load('700 30px Kalam'); }catch(e){} document.querySelectorAll('.panel.show').forEach(p=>p.classList.remove('show')); buildCal(); cal.classList.add('show'); K.st.wimmel=true; K.st.busy=true; K.interact(); if(!snowRaf) snowLoop(); musOn(); };
-function closeCal(){ if(!cal) return; cal.classList.remove('show'); musOff(); K.st.wimmel=false; K.st.busy=false; K.interact(); }
+X.openCal=async function(){ if(!season()) return; try{ await document.fonts.load('700 30px Kalam'); }catch(e){} document.querySelectorAll('.panel.show').forEach(p=>p.classList.remove('show')); buildCal(); cal.classList.add('show'); K.st.wimmel=true; K.st.busy=true; K.interact(); if(!snowRaf) snowLoop(); musOn('cal'); };
+function closeCal(){ if(!cal) return; cal.classList.remove('show'); musOff('cal'); K.st.wimmel=false; K.st.busy=false; K.interact(); }
 X.closeCal=closeCal;
 /* ---------- Hintergrundmusik (leise, loopend) für Kalender & Moe Jump: xmas/musik.ogg (optional) ---------- */
-const MUS={a:null,want:false,ok:null,fi:0}, MLV=[0.14,0.3,0], MIC=['🔉','🔊','🔇'], MTX=['Musik leise','Musik lauter','Musik aus'];
+const MUS={a:null,want:new Set(),ok:null,fi:0}, MLV=[0.45,0.8,0], MIC=['🔉','🔊','🔇'], MTX=['Musik leise','Musik lauter','Musik aus'];
 function musLv(){ const x=XS(); return (x.mus==null||x.mus<0||x.mus>2)?0:x.mus; }
 function musEl(){ if(MUS.a) return MUS.a; const a=new Audio(); a.loop=true; a.preload='auto'; a.volume=0; a.addEventListener('error',()=>{ MUS.ok=false; musBtns(); if(J.run&&!J.music&&musLv()<2) J.music=S('bells',musLv()?0.3:0.16,{loop:true}); }); a.addEventListener('canplaythrough',()=>{ if(MUS.ok!==true){ MUS.ok=true; musBtns(); } }); a.src=K.base+'xmas/musik.ogg'; MUS.a=a; return a; }
 function musFade(to,then){ const a=MUS.a; if(!a) return; clearInterval(MUS.fi); MUS.fi=setInterval(()=>{ const v=a.volume+(to-a.volume)*0.18; if(Math.abs(to-v)<0.01){ a.volume=to; clearInterval(MUS.fi); then&&then(); } else a.volume=Math.max(0,Math.min(1,v)); },50); }
-function musApply(){ const v=MLV[musLv()]; if(!MUS.want||!v||document.hidden){ if(MUS.a&&!MUS.a.paused) musFade(0,()=>MUS.a.pause()); return; } const a=musEl(); if(MUS.ok===false) return; if(a.paused){ const p=a.play(); if(p&&p.catch) p.catch(()=>{}); } musFade(v); }
-function musOn(){ MUS.want=true; musApply(); }
-function musOff(){ MUS.want=false; musApply(); }
+function musApply(){ const mv=window.Giss33&&Giss33.musVol?Giss33.musVol():1; const v=MLV[musLv()]*mv; if(!MUS.want.size||!v||document.hidden||(window.Giss33&&Giss33.isPaused&&Giss33.isPaused())){ if(MUS.a&&!MUS.a.paused) musFade(0,()=>MUS.a.pause()); return; } const a=musEl(); if(MUS.ok===false) return; if(a.paused){ const p=a.play(); if(p&&p.catch) p.catch(()=>{}); } musFade(v); }
+function musOn(tag){ MUS.want.add(tag||'x'); musApply(); }
+function musOff(tag){ MUS.want.delete(tag||'x'); musApply(); }
+X.mus={on:musOn,off:musOff,apply:musApply,el:()=>musEl(),lv:musLv,state:()=>({want:[...MUS.want],ok:MUS.ok,paused:MUS.a?MUS.a.paused:true,vol:MUS.a?MUS.a.volume:0,src:MUS.a?MUS.a.src:''})};
 function musBtns(){ document.querySelectorAll('.xmus').forEach(b=>{ b.textContent=MIC[musLv()]; b.style.display=MUS.ok===false?'none':''; }); }
 function musBtn(){ const b=el('button','xmus',MIC[musLv()]); b.setAttribute('aria-label','Musik'); b.addEventListener('pointerup',e=>{ e.stopPropagation(); const x=XS(); x.mus=(musLv()+1)%3; K.save(); musApply(); musBtns(); try{ K.toast(MIC[x.mus]+' '+MTX[x.mus]); }catch(_){} }); if(MUS.ok===false) b.style.display='none'; return b; }
 document.addEventListener('visibilitychange',()=>musApply());
@@ -506,8 +509,8 @@ function jumpOver(){ if(J.dead) return; J.dead=true; S('fall',0.6); const x=XS()
 X.jumpStart=async function(){ if(!XS().jump) return; jumpInit(); try{ const G=window.GissGames; G&&G._enter&&G._enter('xjump'); }catch(e){} document.querySelectorAll('.panel.show').forEach(p=>p.classList.remove('show'));
  try{ J.spr=snapDressed(); }catch(e){ console.warn(e); J.spr=null; } J.root.classList.add('show'); K.st.wimmel=true; jumpReset(); J.hint=4; J.ov.classList.remove('show'); J.run=true; J.last=performance.now();
  try{ if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); }catch(e){}
- musOn(); J.music=(MUS.ok===false&&musLv()<2)?S('bells',musLv()?0.3:0.16,{loop:true}):null; cancelAnimationFrame(J.raf); J.raf=requestAnimationFrame(jumpFrame); };
-X.jumpEnd=function(){ J.run=false; musOff(); cancelAnimationFrame(J.raf); if(J.music){ try{ J.music.s.stop(); }catch(e){} J.music=null; } if(J.root) J.root.classList.remove('show'); K.st.wimmel=false; try{ const G=window.GissGames; G&&G._leave&&G._leave(); }catch(e){}
+ musOn('jump'); J.music=(MUS.ok===false&&musLv()<2)?S('bells',musLv()?0.3:0.16,{loop:true}):null; cancelAnimationFrame(J.raf); J.raf=requestAnimationFrame(jumpFrame); };
+X.jumpEnd=function(){ J.run=false; musOff('jump'); cancelAnimationFrame(J.raf); if(J.music){ try{ J.music.s.stop(); }catch(e){} J.music=null; } if(J.root) J.root.classList.remove('show'); K.st.wimmel=false; try{ const G=window.GissGames; G&&G._leave&&G._leave(); }catch(e){}
  (async()=>{ const k=K, t=k.begin(); k.rest(); k.A.hop=0.5; k.A.blush=0.6; await wait(300); await wait(k.say('Das war lustig! Nochmal hüpfen?')*1000+200); if(k.alive(t)) k.rest(); })(); };
 
 function snapDressed(){ const k=K, R=k.R, TH=k.THREE; const vis=[]; k.stage.children.forEach(c=>{ vis.push([c,c.visible]); if(c!==k.G.group) c.visible=false; });
@@ -535,12 +538,22 @@ function spkTick(dt){ if(!spk) return; const on=performance.now()<spkOn; const d
  x.strokeStyle='#5a5a62'; x.lineWidth=3; x.lineCap='round'; x.beginPath(); x.moveTo(base.x,base.y); x.lineTo(tipW.x,tipW.y); x.stroke(); x.strokeStyle='#8a7a6a'; x.lineWidth=5; x.beginPath(); x.moveTo(tx,ty); x.lineTo(tipW.x,tipW.y); x.stroke();
  const g=x.createRadialGradient(tx,ty,0,tx,ty,46); g.addColorStop(0,'rgba(255,250,220,.95)'); g.addColorStop(0.2,'rgba(255,210,120,.5)'); g.addColorStop(1,'rgba(255,180,80,0)'); x.fillStyle=g; x.beginPath(); x.arc(tx,ty,46,0,7); x.fill();
  x.globalCompositeOperation='lighter'; for(let i=0;i<38;i++){ const a=Math.random()*Math.PI*2, r=8+Math.random()*44; const ex=tx+Math.cos(a)*r, ey=ty+Math.sin(a)*r; x.strokeStyle=Math.random()<0.5?'rgba(255,240,200,.95)':'rgba(255,200,110,.9)'; x.lineWidth=1.2; x.beginPath(); x.moveTo(tx+Math.cos(a)*r*0.3,ty+Math.sin(a)*r*0.3); x.lineTo(ex,ey); if(Math.random()<0.4){ const b=a+(Math.random()-0.5)*1.6; x.lineTo(ex+Math.cos(b)*8,ey+Math.sin(b)*8); } x.stroke(); } x.globalCompositeOperation='source-over'; }
-async function knaller(){ const k=K, H=GF.H; S('knaller',0.8); const p=H.scr([0.6,0.05,0.4],K.G.root); H.pf('💥',p,{n:1,dy:-40,s0:.6,s1:2.2,fs:60,d:0.9}); for(let i=0;i<24;i++){ H.pf(['🎊','✨','🎉','⭐'][i%4],p,{n:1,dx:(Math.random()-0.5)*420,dy:-80-Math.random()*260,s0:.4,s1:1,fs:22+Math.random()*14,d:1.6+Math.random()}); }
- const t=k.begin(); k.rest(); await wait(120); k.A.sq=-0.12; k.A.hop=1.4; k.A.lid=-0.08; k.A.pup=1.6; k.A.earUp=1.2; k.A.trem=1; await wait(500); if(!k.alive(t)) return; k.A.hop=0; k.A.trem=0; k.A.sq=0; await wait(k.say('Huch! Das war aber laut!')*1000+200); if(!k.alive(t)) return; k.mouthPlay(k.V.giggle(3)); await wait(1300); if(k.alive(t)) k.rest(); }
+/* 3.3: Knallerbsen statt Knaller – Moe wirft kleine Kügelchen, die nacheinander leise knack-knack-knack machen (kindgerecht, kein Böller) */
+async function knallerbsen(){ const k=K, H=GF.H; const t=k.begin(); k.rest(); k.A.pup=1.3; k.A.earUp=0.7; k.A.lookY=-0.35; k.A.hz=0.1;
+ const hand=H.scr([0.3,0.32,0.22],K.G.root); const n=5+((Math.random()*3)|0); const X33=window.Giss33;
+ for(let i=0;i<n;i++){ setTimeout(()=>{ if(!k.alive(t)) return; const e=document.createElement('div'); e.className='xerbse'; const tx=innerWidth*(0.18+Math.random()*0.64), ty=innerHeight*(0.74+Math.random()*0.12);
+   e.style.left=hand[0]+'px'; e.style.top=hand[1]+'px'; document.body.appendChild(e); const T0=performance.now(), D=520+Math.random()*180, h=90+Math.random()*80;
+   const fly=()=>{ const p=Math.min(1,(performance.now()-T0)/D); e.style.left=(hand[0]+(tx-hand[0])*p)+'px'; e.style.top=(hand[1]+(ty-hand[1])*p-Math.sin(p*Math.PI)*h)+'px';
+    if(p<1) requestAnimationFrame(fly); else { e.remove(); if(X33&&X33.sfx) X33.sfx('knack',0.5+Math.random()*0.25,{rate:0.9+Math.random()*0.5}); else S('crack',0.35);
+     H.pf('✨',[tx,ty],{n:1,dy:-30,sx:30,s0:.4,s1:1.4,fs:20,d:0.6}); H.pf(['⭐','✨','💫'][i%3],[tx,ty],{n:2,dy:-60,sx:70,s0:.3,s1:0.9,fs:14,d:0.8,gap:40}); k.A.blush=0.6; k.A.hop=0.35; setTimeout(()=>{ if(k.alive(t)) k.A.hop=0; },160); } };
+   requestAnimationFrame(fly); if(i===0){ k.A.hy=-0.15; } },i*(260+Math.random()*140)); }
+ await wait(n*330+900); if(!k.alive(t)) return; k.A.lookY=0; k.A.hz=0;
+ const c=GF.clip('Knallerbsen! Knack, knack, knack! Hihi!'); if(c){ k.mouthPlay(c); await wait(c.dur*1000+300); } else await wait(k.say('Knallerbsen! Knack, knack, knack!')*1000+300); if(!k.alive(t)) return;
+ k.A.hop=0.6; const c2=GF.clip('Hihi, das knistert ja lustig!'); if(c2){ k.mouthPlay(c2); await wait(c2.dur*1000+300); } else { k.mouthPlay(k.V.giggle(3)); await wait(1300); } if(k.alive(t)) k.rest(); }
 async function rakete(){ const k=K; const w=innerWidth, h=innerHeight; const t=k.begin(); k.rest(); k.A.pup=1.35; k.A.earUp=0.8; k.A.lookY=0.5; launch({x:w*0.5,ty:h*0.16,gain:0.8,kind:'star'}); await wait(500); launch({x:w*0.28,ty:h*0.24,quiet:true}); launch({x:w*0.72,ty:h*0.22,quiet:true}); await wait(1200); if(!k.alive(t)) return; k.A.lookY=0; await wait(k.say('Wow! Guck mal, wie schön!')*1000+300); if(k.alive(t)) k.rest(); }
 function wearParty(){ ['hat:silvesterhut','glasses:sternbrille','neck:glitzerfliege'].forEach(s=>{ const [a,b]=s.split(':'); GissWear._wear(a,b); }); setTimeout(()=>GissWear.react('silvesterhut',{say:'Prosit Neujahr!'}),300); }
 function silPanel(){ if(silPan) return silPan; const p=el('div','panel'); p.id='xsil'; p.innerHTML='<div class="ph"><b>🎆 Silvester-Party</b><button class="x">✕</button></div><div class="grid"></div>';
- const g=p.querySelector('.grid'); [['spark','🎇','Wunderkerze','funkelt'],['knall','🧨','Knaller','bumm!'],['rak','🚀','Rakete','Feuerwerk'],['sekt','🥂','Kindersekt','prickelt'],['party','🎩','Party-Outfit','anziehen']].forEach(([id,e,n,h])=>{ const b=el('button','fd','<i>'+e+'</i><b>'+n+'</b><small>'+h+'</small>'); b.onclick=()=>{ p.classList.remove('show'); K.interact(); if(id==='spark') sparkler(); else if(id==='knall') knaller(); else if(id==='rak') rakete(); else if(id==='sekt') GF.eat('kindersekt'); else wearParty(); }; g.appendChild(b); });
+ const g=p.querySelector('.grid'); [['spark','🎇','Wunderkerze','funkelt'],['knall','🫛','Knallerbsen','knack-knack'],['rak','🚀','Rakete','Feuerwerk'],['sekt','🥂','Kindersekt','prickelt'],['party','🎩','Party-Outfit','anziehen']].forEach(([id,e,n,h])=>{ const b=el('button','fd','<i>'+e+'</i><b>'+n+'</b><small>'+h+'</small>'); b.onclick=()=>{ p.classList.remove('show'); K.interact(); if(id==='spark') sparkler(); else if(id==='knall') knallerbsen(); else if(id==='rak') rakete(); else if(id==='sekt') GF.eat('kindersekt'); else wearParty(); }; g.appendChild(b); });
  p.querySelector('.x').onclick=()=>p.classList.remove('show'); document.body.appendChild(p); silPan=p; return p; }
 let cdEl=null;
 function countdownTick(){ const d=D(); if(!(d.getMonth()===11&&d.getDate()===31&&d.getHours()===23&&d.getMinutes()===59&&d.getSeconds()>=50)) { if(cdEl&&cdEl.style.opacity==='1'){ cdEl.style.opacity='0'; } return; } if(!cdEl){ cdEl=el('div',''); cdEl.id='xcount'; document.body.appendChild(cdEl); } const n=60-d.getSeconds(); if(cdEl.textContent!==String(n)){ cdEl.textContent=n; cdEl.style.opacity='1'; } }
@@ -563,6 +576,6 @@ X.init=function(k){ K=k; THREE=k.THREE; T=k.THREE; const st=el('style'); st.text
 /* Registrierung VOR GissWear.init / GissFun.init */
 try{ wearItems(); }catch(e){ console.error('xmas wear',e); } try{ regFoods(); }catch(e){ console.error('xmas food',e); } if(GF) GF.xEat=Object.assign(GF.xEat||{},XE);
 X.sfx=(n,g,o)=>{ try{ loadSnd(); }catch(e){} return S(n,g,o); };
-X._dbg={XS:()=>XS(),plan:()=>plan(),launch,sparkler,knaller,rakete,J};
+X._dbg={XS:()=>XS(),plan:()=>plan(),launch,sparkler,knallerbsen,rakete,J};
 window.GissXmas=X;
 })();

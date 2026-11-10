@@ -15,7 +15,20 @@ function envMouth(ab){ const d=ab.getChannelData(0), sr=ab.sampleRate, w=Math.ro
  for(let i=0;i<d.length;i+=w){ let s=0; for(let j=i;j<Math.min(d.length,i+w);j+=4) s+=d[j]*d[j]; const rms=Math.sqrt(s/(w/4)); const t=i/sr;
   if(rms>0.035&&on<0) on=t; else if(rms<=0.035&&on>=0){ if(t-on>0.05) m.push([on,t]); on=-1; } }
  if(on>=0) m.push([on,d.length/sr]); return m; }
-function play(f){ const b=BUF[f], c=K.V.ctx; if(!b||!c) return null; const s=c.createBufferSource(); s.buffer=b.ab; s.connect(K.V.out); s.start(c.currentTime+0.02); return {dur:b.ab.duration+0.02,mouth:b.mouth.map(x=>[x[0]+0.02,x[1]+0.02])}; }
+/* 3.3: jeder Clip nur einmal (kein Doppelstart bei Resume/Fokus), max. 3 gleichzeitig, HTML-Audio-Fallback, Mikro-Sperre während Wiedergabe */
+const ACT=[]; let lastF='', lastT=0, lastR=null;
+GF.busyUntil=0; GF.stopAll=function(){ ACT.splice(0).forEach(x=>{ try{ x.s.stop(); }catch(e){} try{ x.h&&x.h.pause(); }catch(e){} }); };
+function mark(d){ GF.busyUntil=Math.max(GF.busyUntil,performance.now()+d*1000+250); }
+function playHtml(f){ if(document.hidden) return null; try{ const h=new Audio(base+'voice/'+f); h.volume=Math.min(1,0.9*(K.V.vol==null?1:K.V.vol)); const r={dur:1.2,mouth:[[0,1]]};
+  const b=BUF[f]; if(b){ r.dur=b.ab.duration; r.mouth=b.mouth; } h.play().catch(()=>{}); ACT.push({h,f}); h.onended=()=>{ const i=ACT.findIndex(x=>x.h===h); if(i>=0) ACT.splice(i,1); }; mark(r.dur); return r; }catch(e){ return null; } }
+function play(f){ const now=performance.now(); if(f===lastF&&now-lastT<350) return lastR; if(document.hidden||(window.Giss33&&Giss33.isPaused&&Giss33.isPaused())) return null;
+ const b=BUF[f], c=K.V.ctx; let r;
+ if(!c||c.state!=='running'||!b){ if(c&&c.state==='running'&&!b) return null; r=playHtml(f); }
+ else { while(ACT.length>=3){ const o=ACT.shift(); try{ o.s?o.s.stop():o.h.pause(); }catch(e){} }
+  const s=c.createBufferSource(); s.buffer=b.ab; s.connect(K.V.out); s.start(c.currentTime+0.02); const a={s,f}; ACT.push(a); s.onended=()=>{ const i=ACT.indexOf(a); if(i>=0) ACT.splice(i,1); };
+  r={dur:b.ab.duration+0.02,mouth:b.mouth.map(x=>[x[0]+0.02,x[1]+0.02])}; mark(r.dur); }
+ lastF=f; lastT=now; lastR=r; return r; }
+GF._play=play;
 GF.clip=function(text){ if(!VM) return null; decodeAll(); let f=VM.words[norm(text)];
  if(!f&&K.M.name){ const n=K.M.name; f=VM.words[norm(text.split(n).join(''))]; }
  return f?play(f):null; };
@@ -340,6 +353,7 @@ function rattle(d){ const V=K.V; if(!V.ctx) return; let t=V.t()+0.02; for(let i=
 function stopMic(){ if(micStream){ micStream.getTracks().forEach(x=>x.stop()); micStream=null; } const l=document.getElementById('tLvl'); if(l) l.classList.remove('on'); }
 function listenPose(on){ const A=K.A; if(on){ A.earUp=0.9; A.earFwd=0.45; A.earWig=0.7; A.lid=0.0; A.pup=1.3; A.hz=0.12; A.low=0.2; } else { A.earWig=0; A.hz=0; } }
 let askMic=async function(){ if(asking) return; const k=K; if(k.st.mode==='sleep') await k.wake();
+ if(window.Giss33&&Giss33.micOn&&!Giss33.micOn()){ k.toast('🎤 Mikro ist in den Einstellungen aus –<br>denk einfach ganz fest an deine Frage!'); return askSilent(); }
  if(micDenied||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ k.toast('🎤 Kein Mikro – ich höre dich trotzdem! 😉'); return askSilent(); }
  asking=true; const t=k.begin(); k.rest(); listenPose(true);
  try{ micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }
@@ -348,7 +362,7 @@ let askMic=async function(){ if(asking) return; const k=K; if(k.st.mode==='sleep
  await partsPlay(ans('listen'),t); listenPose(true);
  const c=k.V.ctx, src=c.createMediaStreamSource(micStream), an=c.createAnalyser(); an.fftSize=1024; src.connect(an); const buf=new Float32Array(an.fftSize); const lvl=document.getElementById('tLvl'); lvl.classList.add('on');
  let floor=0.004, t0=performance.now(), spoke=0, loud=0, lastLoud=0, res='none';
- await new Promise(done=>{ const step=()=>{ if(!k.alive(t)||!micStream){ res='cancel'; return done(); } an.getFloatTimeDomainData(buf); let s=0; for(let i=0;i<buf.length;i++) s+=buf[i]*buf[i]; const rms=Math.sqrt(s/buf.length), now=performance.now();
+ await new Promise(done=>{ const step=()=>{ if(!k.alive(t)||!micStream){ res='cancel'; return done(); } const now=performance.now(); const mute=now<GF.busyUntil; micStream.getAudioTracks().forEach(x=>{ x.enabled=!mute; }); if(mute){ t0+=16; lastLoud=Math.max(lastLoud,now); requestAnimationFrame(step); return; } an.getFloatTimeDomainData(buf); let s=0; for(let i=0;i<buf.length;i++) s+=buf[i]*buf[i]; const rms=Math.sqrt(s/buf.length);
    if(now-t0<350) floor=Math.max(floor,rms); const th=Math.max(0.018,floor*2.6); lvl.firstChild.style.width=Math.min(100,rms/th*45)+'%';
    if(rms>th){ loud+=16; lastLoud=now; if(loud>180&&!spoke){ spoke=now; k.A.earWig=1.6; } } else loud=Math.max(0,loud-8);
    if(spoke&&now-lastLoud>1100){ res='q'; return done(); } if(!spoke&&now-t0>6500){ res='none'; return done(); } if(now-t0>12000){ res=spoke?'q':'none'; return done(); }

@@ -344,7 +344,7 @@ function draw(){ if(!wm) return; wm.dirty=false; const c=wm.cv, x=c.getContext('
  if(wm.ring){ const m=wm.sc.moe, r=wm.ring; x.lineWidth=8/wm.s; x.strokeStyle=r.c; x.beginPath(); x.arc(r.x,r.y,r.r,0,7); x.stroke(); } }
 function req(){ if(wm&&!wm.dirty){ wm.dirty=true; requestAnimationFrame(draw); } }
 function clamp(){ const vw=innerWidth, vh=innerHeight, s=wm.s, W_=wm.sc.Wd*s, H_=wm.sc.Ht*s; wm.ox=W_<vw?(vw-W_)/2:Math.min(0,Math.max(vw-W_,wm.ox)); wm.oy=H_<vh?(vh-H_)/2:Math.min(0,Math.max(vh-H_,wm.oy)); }
-function zoomAt(f,cx,cy){ const s0=wm.s, s1=Math.max(wm.minS,Math.min(3.2,s0*f)); wm.ox=cx-(cx-wm.ox)*s1/s0; wm.oy=cy-(cy-wm.oy)*s1/s0; wm.s=s1; clamp(); req(); }
+function zoomAt(f,cx,cy){ const s0=wm.s, s1=Math.max(wm.minS,Math.min(4,s0*f)); wm.ox=cx-(cx-wm.ox)*s1/s0; wm.oy=cy-(cy-wm.oy)*s1/s0; wm.s=s1; clamp(); req(); }
 let wui;
 function buildWui(){ wui=document.createElement('div'); wui.id='wimmel'; wui.innerHTML='<canvas id="wmC"></canvas><div class="wtop"><div class="wcard"><canvas id="wmT"></canvas><span>Finde<br>Giß-Moe!</span></div><div class="wst"><span id="wmL">Level 1</span><span id="wmB"></span></div></div>'+
  '<div class="wbtn"><button id="wmIn">＋</button><button id="wmOut">－</button><button id="wmHint">💡</button><button id="wmX">✕</button></div><div id="wmMsg"></div><div id="wmDone"><div><h2 id="wmDT">Gefunden! 🎉</h2><p id="wmDP"></p><button id="wmNext">Nächstes Level ▶</button><button id="wmEnd">Fertig</button></div></div>';
@@ -353,11 +353,17 @@ function buildWui(){ wui=document.createElement('div'); wui.id='wimmel'; wui.inn
  const P=new Map(); let pinch=null, tap=null;
  cv.addEventListener('pointerdown',e=>{ e.preventDefault(); K.V.unlock(); cv.setPointerCapture(e.pointerId); P.set(e.pointerId,[e.clientX,e.clientY]); if(P.size===1) tap={x:e.clientX,y:e.clientY,t:performance.now(),m:0}; else { tap=null; const [a,b]=[...P.values()]; pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])}; } });
  cv.addEventListener('pointermove',e=>{ if(!P.has(e.pointerId)||!wm) return; const [px,py]=P.get(e.pointerId); P.set(e.pointerId,[e.clientX,e.clientY]);
-  if(P.size>=2&&pinch){ const [a,b]=[...P.values()]; const d=Math.hypot(a[0]-b[0],a[1]-b[1]); zoomAt(d/pinch.d,(a[0]+b[0])/2,(a[1]+b[1])/2); pinch.d=d; return; }
+  if(tp) return; if(P.size>=2&&pinch){ const [a,b]=[...P.values()]; const d=Math.hypot(a[0]-b[0],a[1]-b[1]); zoomAt(d/pinch.d,(a[0]+b[0])/2,(a[1]+b[1])/2); pinch.d=d; return; }
   wm.ox+=e.clientX-px; wm.oy+=e.clientY-py; if(tap) tap.m+=Math.hypot(e.clientX-px,e.clientY-py); clamp(); req(); });
  const up=e=>{ P.delete(e.pointerId); if(P.size<2) pinch=null; if(tap&&e.type==='pointerup'&&tap.m<12&&performance.now()-tap.t<600){ const now=performance.now(); if(wm.lastTap&&now-wm.lastTap<300&&Math.hypot(e.clientX-wm.ltx,e.clientY-wm.lty)<30){ zoomAt(1.8,e.clientX,e.clientY); wm.lastTap=0; } else { wm.lastTap=now; wm.ltx=e.clientX; wm.lty=e.clientY; pick(e.clientX,e.clientY); } } tap=null; };
  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
  cv.addEventListener('wheel',e=>{ e.preventDefault(); zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX,e.clientY); },{passive:false});
+ /* 3.3: Zwei-Finger-Zoom zusätzlich direkt über Touch-Events (zuverlässig in allen Android-WebViews): Zoomen + gleichzeitig verschieben */
+ let tp=null; const tdist=T=>Math.hypot(T[0].clientX-T[1].clientX,T[0].clientY-T[1].clientY), tmid=T=>[(T[0].clientX+T[1].clientX)/2,(T[0].clientY+T[1].clientY)/2];
+ cv.addEventListener('touchstart',e=>{ if(e.touches.length>=2&&wm){ e.preventDefault(); tap=null; pinch=null; tp={d:tdist(e.touches),m:tmid(e.touches)}; } },{passive:false});
+ cv.addEventListener('touchmove',e=>{ if(!tp||e.touches.length<2||!wm) return; e.preventDefault(); const d=tdist(e.touches), m=tmid(e.touches); wm.ox+=m[0]-tp.m[0]; wm.oy+=m[1]-tp.m[1]; zoomAt(d/Math.max(1,tp.d),m[0],m[1]); tp.d=d; tp.m=m; },{passive:false});
+ const tend=e=>{ if(tp&&e.touches.length<2){ tp=null; P.clear(); tap=null; } }; cv.addEventListener('touchend',tend); cv.addEventListener('touchcancel',tend);
+ W._pinchTest=(f,cx,cy)=>{ const s0=wm.s; zoomAt(f,cx,cy); return [s0,wm.s]; };
  const B=(id,f)=>$(id).addEventListener('pointerup',e=>{ e.stopPropagation(); K.V.unlock(); f(); });
  B('wmIn',()=>zoomAt(1.5,innerWidth/2,innerHeight/2)); B('wmOut',()=>zoomAt(1/1.5,innerWidth/2,innerHeight/2)); B('wmHint',hint); B('wmX',W.closeWimmel); B('wmEnd',W.closeWimmel); B('wmNext',()=>startLevel(wm.sc.level+1)); }
 function msg(t,ms){ const m=document.getElementById('wmMsg'); m.innerHTML=t; m.classList.add('show'); clearTimeout(msg.t); msg.t=setTimeout(()=>m.classList.remove('show'),ms||1600); }

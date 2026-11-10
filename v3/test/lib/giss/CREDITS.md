@@ -11,3 +11,6 @@
 - **Schrift Kalam:** Indian Type Foundry, SIL Open Font License 1.1.
 - **A-Frame 1.7.1 / three.js:** MIT-Lizenz.
 - **Halloween-Kostüme** (Gespensterlaken, Kürbis, Zombie, Skelett, Hexe, Frankensteinchen, Alien, Lottergeist, Meerjungfrau) und **neue Augen** (Iris-Shader, Glanzlichter, Blinzeln): eigener three.js-Code und Canvas-Texturen. „Lottergeist“ ist nur vom Stil gestreifter Gruselkomödien-Geister inspiriert, kein Markenname, keine fremden Figuren oder Grafiken.
+- **Weihnachtsmusik „Winterzauber“ (xmas/musik.ogg, ab 3.2):** „Moe Winterzauber“ vom Projekt-Konto mit Suno erzeugt (laut Datei-Metadaten, 03.11.2026), instrumental zur Schleife geschnitten. Nutzung gemäß Suno-Bedingungen des Kontos.
+- **Ab 3.3 (v33/):** Geräusche (Ei-Wackeln/-Knacken/-Schlüpfen, Knallerbse, Kugel-Rollen, Seifenblase, Aufpusten, Flattern, Sternenzauber, Noten-Töne, Umblättern u. a.) mit ElevenLabs Sound Effects erzeugt; zwei Summlieder (summlied_froh, summlied_schlaf) mit ElevenLabs Music; neue Sätze und Witze mit ElevenLabs TTS, Stimme „Lumi“. Alle Texte selbst geschrieben. Nutzung gemäß ElevenLabs-Nutzungsbedingungen des Projekt-Kontos.
+- **Moe-Musik und Daumenkino:** eigener Code (Noten-Raster, Zeichenfläche). Gespeichert wird nur lokal auf dem Gerät.

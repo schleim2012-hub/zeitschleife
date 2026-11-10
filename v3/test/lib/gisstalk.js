@@ -12,7 +12,18 @@ const JOKES=[
  ['Was sitzt auf dem Baum und ruft Aha?','Ein Uhu mit Schnupfen! Hihi!'],
  ['Was ist braun, klebrig und läuft durch die Wüste?','Ein Karamel! Hihihi!'],
  ['Warum haben Giraffen so lange Hälse?','Weil ihre Füße so stinken! Hihi!'],
- ['Was liegt am Strand und spricht undeutlich?','Eine Nuschel! Hihihi!']];
+ ['Was liegt am Strand und spricht undeutlich?','Eine Nuschel! Hihihi!'],
+ /* 3.3: neue Kinderwitze (ElevenLabs-Stimme Lumi) */
+ ['Was ist gelb und kann nicht schwimmen?','Ein Bagger! Hihihi!'],
+ ['Was macht ein Clown im Büro?','Faxen! Hihi!'],
+ ['Welcher Bus fährt über das Meer?','Kolumbus! Hihi!'],
+ ['Wie nennt man ein Schaf ohne Beine?','Eine Wolke! Hihi!'],
+ ['Wo wohnen Katzen?','Im Miezhaus! Hihihi!'],
+ ['Was ist grün und rennt durch den Wald?','Ein Rudel Gurken! Hihi!'],
+ ['Warum können Geister so schlecht lügen?','Weil man durch sie durchschauen kann! Hihi!'],
+ ['Was ist das Lieblingsessen von Giß-Moe?','Kekse mit Keksen obendrauf! Hihi!'],
+ ['Was sagt die Null zur Acht?','Schicker Gürtel! Hihi!'],
+ ['Was ist rot und schlecht für die Zähne?','Ein Ziegelstein! Hihihi!']];
 const R={
  hallo:['Hallo! Schön, dass du da bist!','Hey hey! Da bist du ja!','Huhu! Ich hab schon auf dich gewartet!'],
  wie:['Mir geht es super! Mein Fell ist heute extra flauschig!','Prima! Und dir?','Ganz toll! Vor allem, wenn du da bist!'],
@@ -93,7 +104,7 @@ function build(){ pan=document.createElement('div'); pan.id='chat'; pan.classNam
  pan.querySelectorAll('.cc').forEach(b=>b.addEventListener('pointerup',e=>{ e.preventDefault(); K.V.unlock(); const t=b.dataset.t; if(t==='Ja-Nein-Frage'){ if(busy) return; ynUntil=Date.now()+60000; add('Frag mich was mit Ja oder Nein! Zum Beispiel: Bin ich lustig?','g'); const GF=window.GissFun; if(!(GF&&GF.askCooldown&&GF.askCooldown())){ K.say('Frag mich was! Eine Ja-oder-Nein-Frage!'); GF&&GF.markAsk&&GF.markAsk(); } status('🎱 Jetzt deine Frage – tippen oder ins Mikro sagen.'); inp.focus(); return; } T.send(t,'chip'); })); }
 function add(t,who){ const d=document.createElement('div'); d.className='m '+who; d.textContent=t; log.appendChild(d); while(log.children.length>30) log.firstChild.remove(); log.scrollTop=log.scrollHeight; }
 function status(t){ const s=document.getElementById('cSt'); if(s) s.textContent=t||''; }
-T.open=async()=>{ document.querySelectorAll('.panel.show').forEach(p=>p.classList.remove('show')); pan.classList.add('show'); const k=K; if(k.st.mode==='sleep') await k.wake();
+T.open=async()=>{ document.querySelectorAll('.panel.show').forEach(p=>p.classList.remove('show')); pan.classList.add('show'); micBtn.style.display=(window.Giss33&&Giss33.micOn&&!Giss33.micOn())?'none':''; const k=K; if(k.st.mode==='sleep') await k.wake();
  if(!log.children.length){ const n=k.M.name; const g='Hallo'+(n?' '+n:'')+'! Worüber wollen wir quatschen?'; add(g,'g'); say(g); } status(micInfo()); };
 T.close=()=>{ pan.classList.remove('show'); stopMic(); };
 function say(t){ const k=K; const d=k.say(t)||1.5; return d; }
@@ -135,7 +146,10 @@ const WS=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
 function micInfo(){ if(NB()) return '🎤 Tipp aufs Mikro und sprich – oder schreib einfach.'; if(WS()) return '🎤 Mikro geht – oder schreib einfach.'; return '⌨️ Schreib Giß-Moe einfach was!'; }
 function setListen(on){ listening=on; micBtn.classList.toggle('on',on); const A=K.A; if(on){ A.earUp=0.9; A.earFwd=0.45; A.earWig=0.7; A.pup=1.3; } else { A.earWig=0; A.earFwd=0; } }
 let gotRes=false;
-function startMic(){ if(busy) return; gotRes=false; status('Ich höre zu … 👂');
+function startMic(){ if(busy) return; if(window.Giss33&&Giss33.micOn&&!Giss33.micOn()){ status('🎤 Mikro ist in den Einstellungen aus – schreib einfach! ⌨️'); return; }
+ /* 3.3: Mikro erst öffnen, wenn Moe fertig gesprochen hat (sonst hört es sich selbst / Audio-Umschaltung mitten im Clip) */
+ const GFb=window.GissFun&&GissFun.busyUntil||0, wt=GFb-performance.now(); if(wt>0){ status('Moment … 👂'); setTimeout(startMic,Math.min(4000,wt+50)); return; }
+ gotRes=false; status('Ich höre zu … 👂');
  if(NB()){ setListen(true); try{ GissAndroid.startListening(); return; }catch(e){ setListen(false); } }
  const SR=WS(); if(SR){ try{ rec=new SR(); rec.lang='de-DE'; rec.interimResults=true; rec.maxAlternatives=1; rec.continuous=false;
    rec.onresult=e=>{ let s=''; for(let i=0;i<e.results.length;i++) s+=e.results[i][0].transcript; inp.value=s; if(e.results[e.results.length-1].isFinal){ gotRes=true; const v=s; inp.value=''; stopMic(); T.send(v,'voice'); } };
