@@ -9,9 +9,9 @@
 <script src="test/lib/gissbrain.js?v=3"></script>
 <script src="test/lib/gisshair.js?v=4"></script>
 <script src="test/lib/gisstalk.js?v=6"></script>
-<script src="test/lib/gissgames.js?v=6"></script>
+<script src="test/lib/gissgames.js?v=7"></script>
 <script src="test/lib/gissxmas.js?v=2"></script>
-<script src="test/lib/giss33.js?v=1"></script>
+<script src="test/lib/giss33.js?v=2"></script>
 <style>
 @font-face{font-family:"Kalam";src:url(fonts/Kalam-Regular.ttf)}
 html,body{margin:0;height:100%;overflow:hidden;background:#1d130e;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,sans-serif}
@@ -111,7 +111,7 @@ body.gaming #bar,body.gaming #bub{display:none}
 <div id="start"><h1>Giß-Moe</h1><p id="stTxt">Giß-Moe schläft gerade …</p><button class="go" id="go">▶ Spielen</button>
 <div class="hrow"><button class="hb" id="h33Mm">🎹 Moe-Musik</button><button class="hb" id="h33Fb">🎬 Daumenkino</button></div>
 <div class="hrow"><button class="hb" id="h33Set">⚙️ Einstellungen</button></div>
-<small>Antippen = wecken · Bauch reiben = kitzeln · Kopf oder Rücken streicheln = schnurren · Kopf antippen = freuen · lange drücken = hochheben · daneben wischen = umdrehen · 3× im Takt klatschen = tanzen. Giß-Moe spricht erst Moe-Sprache und lernt jeden Tag mehr echte Wörter, merkt sich deinen Namen und lernt Kunststücke, wenn du etwas oft mit ihm machst.</small><div class="ver">Giß-Moe 3.3 · ❄️ Musik: „Winterzauber“</div></div>
+<div class="ver">Giß-Moe 3.4 · ❄️ Musik: „Winterzauber“</div></div>
 <div id="sheet"><div><button id="shGear" aria-label="Einstellungen">⚙︎</button><h2>Giß-Moe kann schon:</h2><p class="meta" id="shMeta"></p><ul id="wl"></ul><h3>Kunststücke</h3><ul id="tl"></ul><button id="shClose">Schließen</button><div id="set"><b>Einstellungen</b><br>Dein Name: <input id="setName" maxlength="16"> <button id="setSave">Speichern</button><br><button id="shReset">Giß-Moe zurücksetzen …</button></div></div></div>
 <div id="name"><div><h2>Wie heißt du?</h2><input id="nmIn" maxlength="16" autocomplete="off" placeholder="Dein Name"><br><button class="ok" id="nmOk">Fertig</button><button id="nmLater">Später</button></div></div>
 <script>
@@ -335,7 +335,7 @@ $('shGear').onclick=()=>{ $('set').style.display=$('set').style.display==='block
 $('setSave').onclick=()=>{ const n=GB.cleanName($('setName').value); M.name=n||undefined; if(n) M.seen.askName=1; save(); ui(); toast(n?'Giß-Moe nennt dich jetzt '+n+'.':'Name gelöscht.'); };
 $('setName').addEventListener('keydown',e=>e.stopPropagation());
 $('shClose').onclick=()=>$('sheet').style.display='none';
-$('shReset').onclick=()=>{ if(confirm('Wirklich zurücksetzen? Giß-Moe vergisst dann alle Wörter, Kunststücke, deinen Namen und sein Alter.')){ GB.reset(M); try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); } };
+$('shReset').onclick=()=>{ if(confirm('Wirklich zurücksetzen? Giß-Moe vergisst dann alle Wörter, Kunststücke, deinen Namen und sein Alter.')){ GB.reset(M); try{ window.Giss33&&Giss33.resetIntro(); }catch(e){} try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); } };
 /* ---------- Berühren ---------- */
 const ray=new THREE.Raycaster(), nd=new THREE.Vector2();
 const picks=[G.pick]; G.group.traverse(o=>{ if(o.name==='g_eye'||o.name==='g_beak') picks.push(o); });
@@ -374,7 +374,7 @@ function tap(z){ interact(); if(st.mode==='sleep') return wake('tap');
 let lastAcc=null,lastShake=0;
 addEventListener('devicemotion',e=>{ const a=e.accelerationIncludingGravity; if(!a||a.x==null) return; if(lastAcc){ const d=Math.abs(a.x-lastAcc.x)+Math.abs(a.y-lastAcc.y)+Math.abs(a.z-lastAcc.z); const n=performance.now(); if(d>22&&n-lastShake>2500){ lastShake=n; dizzy(); } } lastAcc={x:a.x,y:a.y,z:a.z}; });
 /* ---------- VR (WebXR): Giß-Moe sitzt auf einem Tisch vor dir, Boden y=0, nichts am Kopf befestigt ---------- */
-R.xr.enabled=true; let vrSess=null; const vrBits=new THREE.Group(); vrBits.visible=false; S.add(vrBits);
+R.xr.enabled=false; let vrSess=null; const vrBits=new THREE.Group(); vrBits.visible=false; S.add(vrBits);
 function vrInit(){ if(!navigator.xr||!navigator.xr.isSessionSupported) return; navigator.xr.isSessionSupported('immersive-vr').then(ok=>{ if(!ok) return;
  const b=document.createElement('div'); b.className='chip'; b.id='vrBtn'; b.textContent='🥽 VR'; b.style.cursor='pointer'; $('top').appendChild(b);
  b.addEventListener('pointerdown',async e=>{ e.stopPropagation(); V.unlock(); try{ vrSess=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']}); R.xr.setReferenceSpaceType('local-floor'); await R.xr.setSession(vrSess);
@@ -468,7 +468,7 @@ function idle(now){ const r=Math.random(); if(st.lifted) return; const md=GB.moo
 }
 GM.k={THREE,V,A,G,st,M,save,say,bubble,fx,toast,mouthPlay,begin,alive,rest,mark,interact,xp,wake,sleep,feed,ui,cam,R,S,stage,shadow,learnedSay,headScreen,glass,base:'test/lib/giss/'}; GissFun.init(GM.k);
  btn('bFood',()=>GissFun.openTray()); btn('bTalk',()=>window.GissTalk?GissTalk.open():GissFun.openTalk()); GissWear.init(GM.k); btn('bWear',()=>GissWear.open()); GissHair.init(GM.k); btn('bHair',()=>GissHair.open()); window.GissTalk&&GissTalk.init(GM.k); window.GissGames&&GissGames.init(GM.k); window.GissXmas&&GissXmas.init(GM.k); window.Giss33&&Giss33.init(GM.k); btn('bGames',()=>GissGames.openMenu());
- R.setAnimationLoop(loop); vrInit();
+ R.setAnimationLoop(loop); /* 3.4: kein VR-Knopf mehr – Giß-Moe ist kein VR-Spiel */
 GM.proj=(x,y,z)=>{ const v=new THREE.Vector3(x,y,z); G.root.localToWorld(v); v.project(cam); return [(v.x*.5+.5)*innerWidth,(-v.y*.5+.5)*innerHeight]; }; GM.G=G; GM.R=R; GM.cam=cam; GM.vr={vrMode,ctl,ctlHit,vrTick,stage}; GM.ready=true; GM.GB=GB; GM.api={doTrick,idle,greetEvents,feed,tickle,purr,happy,wake,sleep,water,bright,song,dance,sneeze,lift};
 })().catch(e=>{ console.error(e); document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;top:40%;left:0;right:0;text-align:center;color:#fff;font:18px system-ui">Giß-Moe konnte nicht laden: '+e.message+'</div>'); });
 </script></body></html>
