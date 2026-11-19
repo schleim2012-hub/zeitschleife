@@ -6,7 +6,7 @@ const VOW={a:[800,1250],e:[430,2150],i:[300,2500],o:[470,820],u:[330,720],'ä':[
 function Voice(){this.ctx=null;}
 Voice.prototype.unlock=function(){
  const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
- if(!this.ctx){ let c; try{ c=new AC({latencyHint:'playback'}); }catch(e){ c=new AC(); } this.ctx=c; this.vol=this.vol==null?1:this.vol; this.act=0; this.out=c.createGain(); this.out.gain.value=0.9*this.vol;
+ if(!this.ctx){ let c; try{ c=new AC({latencyHint:'balanced'}); }catch(e){ c=new AC(); } this.ctx=c; this.vol=this.vol==null?1:this.vol; this.act=0; this.out=c.createGain(); this.out.gain.value=0.9*this.vol;
   const comp=c.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4; this.comp=comp; this.out.connect(comp).connect(c.destination);
   const nb=this.nb=c.createBuffer(1,c.sampleRate,c.sampleRate), d=nb.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   const s=c.createBufferSource(); s.buffer=c.createBuffer(1,1,22050); s.connect(c.destination); s.start(0); }

@@ -3,7 +3,8 @@
 <meta name="theme-color" content="#2a1a12">
 <link rel="icon" href="data:,">
 <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
-<script src="test/lib/gissmoe.js?v=4"></script>
+<script src="test/lib/giss351.js?v=1"></script>
+<script src="test/lib/gissmoe.js?v=5"></script>
 <script src="test/lib/gissfun.js?v=6"></script>
 <script src="test/lib/gisswear.js?v=6"></script>
 <script src="test/lib/gissbrain.js?v=3"></script>
@@ -11,7 +12,7 @@
 <script src="test/lib/gisstalk.js?v=6"></script>
 <script src="test/lib/gissgames.js?v=7"></script>
 <script src="test/lib/gissxmas.js?v=2"></script>
-<script src="test/lib/giss33.js?v=3"></script>
+<script src="test/lib/giss33.js?v=4"></script>
 <script src="test/lib/giss35.js?v=1"></script>
 <style>
 @font-face{font-family:"Kalam";src:url(fonts/Kalam-Regular.ttf)}
@@ -112,7 +113,7 @@ body.gaming #bar,body.gaming #bub{display:none}
 <div id="start"><h1>Giß-Moe</h1><p id="stTxt">Giß-Moe schläft gerade …</p><button class="go" id="go">▶ Spielen</button>
 <div class="hrow"><button class="hb" id="h33Mm">🎹 Moe-Musik</button><button class="hb" id="h33Fb">🎬 Daumenkino</button></div><div class="hrow"><button class="hb" id="h35Kino">🍿 Kino</button></div>
 <div class="hrow"><button class="hb" id="h33Set">⚙️ Einstellungen</button></div>
-<div class="ver">Giß-Moe 3.4 · ❄️ Musik: „Winterzauber“</div></div>
+<div class="ver">Giß-Moe 3.5.1 · ❄️ Musik: „Winterzauber“</div></div>
 <div id="sheet"><div><button id="shGear" aria-label="Einstellungen">⚙︎</button><h2>Giß-Moe kann schon:</h2><p class="meta" id="shMeta"></p><ul id="wl"></ul><h3>Kunststücke</h3><ul id="tl"></ul><button id="shClose">Schließen</button><div id="set"><b>Einstellungen</b><br>Dein Name: <input id="setName" maxlength="16"> <button id="setSave">Speichern</button><br><button id="shReset">Giß-Moe zurücksetzen …</button></div></div></div>
 <div id="name"><div><h2>Wie heißt du?</h2><input id="nmIn" maxlength="16" autocomplete="off" placeholder="Dein Name"><br><button class="ok" id="nmOk">Fertig</button><button id="nmLater">Später</button></div></div>
 <script>
@@ -470,7 +471,7 @@ function idle(now){ const r=Math.random(); if(st.lifted) return; const md=GB.moo
  const t=begin(); A.lookX=(Math.random()-.5)*1.4; A.lookY=(Math.random()-.5)*0.6; A.hy=A.lookX*0.25; A.earWig=0.6; setTimeout(()=>{ if(alive(t)){ A.earWig=0; } },700); setTimeout(()=>{ if(alive(t)){ A.lookX=0; A.lookY=0; A.hy=0; } },2500);
 }
 GM.k={THREE,V,A,G,st,M,save,say,bubble,fx,toast,mouthPlay,begin,alive,rest,mark,interact,xp,wake,sleep,feed,ui,cam,R,S,stage,shadow,learnedSay,headScreen,glass,base:'test/lib/giss/'}; GissFun.init(GM.k);
- btn('bFood',()=>GissFun.openTray()); btn('bTalk',()=>window.GissTalk?GissTalk.open():GissFun.openTalk()); GissWear.init(GM.k); btn('bWear',()=>GissWear.open()); GissHair.init(GM.k); btn('bHair',()=>GissHair.open()); window.GissTalk&&GissTalk.init(GM.k); window.GissGames&&GissGames.init(GM.k); window.GissXmas&&GissXmas.init(GM.k); window.Giss33&&Giss33.init(GM.k); window.Giss35&&Giss35.init(GM.k); btn('bGames',()=>GissGames.openMenu());
+ btn('bFood',()=>GissFun.openTray()); btn('bTalk',()=>window.GissTalk?GissTalk.open():GissFun.openTalk()); GissWear.init(GM.k); btn('bWear',()=>GissWear.open()); GissHair.init(GM.k); btn('bHair',()=>GissHair.open()); window.GissTalk&&GissTalk.init(GM.k); window.GissGames&&GissGames.init(GM.k); window.GissXmas&&GissXmas.init(GM.k); window.Giss33&&Giss33.init(GM.k); window.Giss35&&Giss35.init(GM.k); window.GissAudioGuard&&GissAudioGuard.wrapVoice(GM.k.V); btn('bGames',()=>GissGames.openMenu());
  R.setAnimationLoop(loop); /* 3.4: kein VR-Knopf mehr – Giß-Moe ist kein VR-Spiel */
 GM.proj=(x,y,z)=>{ const v=new THREE.Vector3(x,y,z); G.root.localToWorld(v); v.project(cam); return [(v.x*.5+.5)*innerWidth,(-v.y*.5+.5)*innerHeight]; }; GM.G=G; GM.R=R; GM.cam=cam; GM.vr={vrMode,ctl,ctlHit,vrTick,stage}; GM.ready=true; GM.GB=GB; GM.api={doTrick,idle,greetEvents,feed,tickle,purr,happy,wake,sleep,water,bright,song,dance,sneeze,lift};
 })().catch(e=>{ console.error(e); document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;top:40%;left:0;right:0;text-align:center;color:#fff;font:18px system-ui">Giß-Moe konnte nicht laden: '+e.message+'</div>'); });

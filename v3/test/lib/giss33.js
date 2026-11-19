@@ -52,13 +52,13 @@ const lastS={}; const LOOPS=new Map(); let paused=false;
 X.sfx=function(n,gain,o){ o=o||{}; const c=K&&K.V.ctx, b=BUF[n]; if(!c||!b||paused||document.hidden||c.state!=='running') return null; const now=performance.now(); if(lastS[n]&&now-lastS[n]<60&&!o.multi) return null; lastS[n]=now;
  try{ const s=c.createBufferSource(); s.buffer=b; if(o.rate) s.playbackRate.value=o.rate; const g=c.createGain(); g.gain.value=gain==null?0.8:gain; s.connect(g).connect(K.V.out); s.start(c.currentTime+(o.at||0)+0.01, o.off||0, o.dur||undefined); s.onended=()=>{ try{ g.disconnect(); }catch(e){} }; return {s,g,dur:(o.dur||b.duration)/(o.rate||1)}; }catch(e){ return null; } };
 /* ein Loop pro Name – nie gestapelt; nach Pause/Resume neu angelegt */
-X.loop=function(n,gain){ const old=LOOPS.get(n); if(old){ old.gain=gain; return old.h; } const rec={n,gain,src:null}; const h={stop(){ LOOPS.delete(n); try{ rec.src&&rec.src.s.stop(); }catch(e){} rec.src=null; }}; rec.h=h; LOOPS.set(n,rec); startLoop(rec); return h; };
+X.loop=function(n,gain){ const old=LOOPS.get(n); if(old){ old.gain=gain; return old.h; } const rec={n,gain,src:null}; const h={stop(){ if(LOOPS.get(n)===rec) LOOPS.delete(n); try{ rec.src&&rec.src.s.stop(); }catch(e){} rec.src=null; }}; rec.h=h; LOOPS.set(n,rec); startLoop(rec); return h; };
 function startLoop(rec){ const c=K&&K.V.ctx, b=BUF[rec.n]; if(!c||!b||paused){ if(!b&&!paused) setTimeout(()=>{ if(LOOPS.get(rec.n)===rec&&!rec.src) startLoop(rec); },400); return; }
  try{ const s=c.createBufferSource(); s.buffer=b; s.loop=true; const g=c.createGain(); g.gain.value=rec.gain; s.connect(g).connect(K.V.out); s.start(c.currentTime+0.02); rec.src={s,g}; }catch(e){} }
 X.loops=()=>[...LOOPS.keys()];
 /* Pause/Fortsetzen: im Hintergrund ALLES stumm; beim Zurückkommen werden liegengebliebene (geplante) Töne verworfen statt nachgeholt */
 X.pause=function(){ if(paused) return; paused=true; const V=K&&K.V; if(!V) return; V.hold=1; try{ window.GissFun&&GissFun.stopAll&&GissFun.stopAll(); }catch(e){} try{ window.speechSynthesis&&speechSynthesis.cancel(); }catch(e){}
- LOOPS.forEach(r=>{ try{ r.src&&r.src.s.stop(); }catch(e){} r.src=null; }); hum.stop(true); try{ V.ctx&&V.ctx.state==='running'&&V.ctx.suspend(); }catch(e){} musApply(); };
+ LOOPS.forEach(r=>{ try{ r.src&&r.src.s.stop(); }catch(e){} r.src=null; }); LOOPS.clear(); /* 3.5.1: Loops kommen nach dem Zurückkehren NICHT von selbst wieder */ hum.stop(true); try{ V.ctx&&V.ctx.state==='running'&&V.ctx.suspend(); }catch(e){} musApply(); };
 X.resume=function(){ if(!paused) return; paused=false; const V=K&&K.V; if(!V) return; V.hold=0;
  if(V.ctx&&V.comp){ try{ const o=V.out; V.out=V.ctx.createGain(); V.out.gain.value=0.9*(V.vol==null?1:V.vol); V.out.connect(V.comp); o.disconnect(); }catch(e){} }
  setTimeout(()=>{ if(paused) return; try{ V.ctx&&V.ctx.state!=='running'&&V.ctx.resume(); }catch(e){} LOOPS.forEach(r=>{ if(!r.src) startLoop(r); }); musApply(); },250); };
