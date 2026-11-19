@@ -11,7 +11,8 @@
 <script src="test/lib/gisstalk.js?v=6"></script>
 <script src="test/lib/gissgames.js?v=7"></script>
 <script src="test/lib/gissxmas.js?v=2"></script>
-<script src="test/lib/giss33.js?v=2"></script>
+<script src="test/lib/giss33.js?v=3"></script>
+<script src="test/lib/giss35.js?v=1"></script>
 <style>
 @font-face{font-family:"Kalam";src:url(fonts/Kalam-Regular.ttf)}
 html,body{margin:0;height:100%;overflow:hidden;background:#1d130e;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,sans-serif}
@@ -109,7 +110,7 @@ body.gaming #bar,body.gaming #bub{display:none}
  <button class="b" id="bHair"><i>✂️</i>Friseur</button>
 </div>
 <div id="start"><h1>Giß-Moe</h1><p id="stTxt">Giß-Moe schläft gerade …</p><button class="go" id="go">▶ Spielen</button>
-<div class="hrow"><button class="hb" id="h33Mm">🎹 Moe-Musik</button><button class="hb" id="h33Fb">🎬 Daumenkino</button></div>
+<div class="hrow"><button class="hb" id="h33Mm">🎹 Moe-Musik</button><button class="hb" id="h33Fb">🎬 Daumenkino</button></div><div class="hrow"><button class="hb" id="h35Kino">🍿 Kino</button></div>
 <div class="hrow"><button class="hb" id="h33Set">⚙️ Einstellungen</button></div>
 <div class="ver">Giß-Moe 3.4 · ❄️ Musik: „Winterzauber“</div></div>
 <div id="sheet"><div><button id="shGear" aria-label="Einstellungen">⚙︎</button><h2>Giß-Moe kann schon:</h2><p class="meta" id="shMeta"></p><ul id="wl"></ul><h3>Kunststücke</h3><ul id="tl"></ul><button id="shClose">Schließen</button><div id="set"><b>Einstellungen</b><br>Dein Name: <input id="setName" maxlength="16"> <button id="setSave">Speichern</button><br><button id="shReset">Giß-Moe zurücksetzen …</button></div></div></div>
@@ -216,7 +217,7 @@ function mouthPlay(res){ st.mouth=res.mouth||[]; st.mouthT0=performance.now()/10
 function say(text,o){ const r=(window.GissFun&&GissFun.clip(text))||V.say(text,o); bubble(text,r.dur); return mouthPlay(r); }
 function sayK(k,o){ return say(wordText(k),o); }
 function rest(){ Object.assign(A,{glow:0,lid:0.04,paw:0,low:0,earUp:0,earFwd:0,earWig:0,hx:0,hy:0,hz:0,sq:0,trem:0,pup:1,blush:0,brow:0,bodyZ:0,hop:0,spinEyes:0}); A.lift=st.lifted?0.32:0; A.sleepB=0; A.belly=M.tummy?1:0; }
-function interact(){ st.lastInt=performance.now(); }
+function interact(){ st.lastInt=performance.now(); st.whineN=0; }
 async function learnedSay(){ while(sayQ.length){ const l=sayQ.shift(); await wait(300); A.blush=0.7; A.low=0.5; await wait(say(l)*1000+300); rest(); }
  while(trickQ.length){ const e=trickQ.shift(); await wait(400); V.chime(); fx('★','',4); toast('Giß-Moe hat ein neues Kunststück gelernt:<br><b>'+e.name+'</b>!'); A.blush=1; A.low=0.6; A.earWig=1; await wait(say('Guck mal'+nm()+'! Neuer Trick!',{pitch:1.05})*1000+300); rest(); await doTrick(e.id); }
  while(learnQ.length){ const k=learnQ.shift(); await wait(400); V.chime(); fx('✦','',3); toast('Giß-Moe hat ein neues Wort gelernt:<br>„'+VOC[k][0]+'“'); A.blush=1; A.low=0.5; await wait(say(VOC[k][0],{pitch:1.05})*1000+300); A.blush=0; A.low=0; } }
@@ -224,7 +225,7 @@ async function wake(why){ if(st.mode!=='sleep') return; const t=begin(); st.mode
  rest(); A.lid=0.6; A.earUp=-0.3; await wait(350); if(!alive(t)) return; A.lid=0.95; await wait(160); A.lid=0.4; await wait(250); A.lid=0.18; A.earUp=0.25; A.earWig=1;
  if(st.light==='dark'){ say('Mmh …?',{pitch:0.9,rate:1.4}); st.dozeAt=performance.now()+9000; } else { await wait(sayK(Math.random()<.5?'morning':'greet')*1000); }
  A.earWig=0; xp(1); learnedSay(); }
-async function sleep(why){ if(st.mode==='sleep') return; const t=begin(); mark('sleepy'); rest(); A.lid=0.5; A.earUp=-0.35;
+async function sleep(why){ if(st.mode==='sleep') return; st.sleptAt=performance.now(); const t=begin(); mark('sleepy'); rest(); A.lid=0.5; A.earUp=-0.35;
  const d=mouthPlay(V.yawn()); A.hx=-0.15; await wait(d*1000); if(!alive(t)) return; sayK('night',{pitch:0.85,rate:1.3}); await wait(900); if(!alive(t)) return;
  st.mode='sleep'; mark('sleep'); A.lid=1; A.hx=0.22; A.hz=0.08; A.earUp=-0.6; A.sleepB=1; }
 async function bedtime(){ const t=begin(); mark('story'); rest(); A.lid=0.6; A.earUp=-0.2; A.blush=0.5; await wait(say('Gute Nacht'+nm()+'. Träum was Schönes …',{pitch:0.9,rate:1.3})*1000+300); if(!alive(t)) return; const r=V.sing(1,true); mouthPlay(r); A.lid=0.8; await wait(r.dur*1000); if(!alive(t)) return; st.mode='awake'; sleep('dark'); }
@@ -292,7 +293,7 @@ async function bright(){ interact(); setLight('bright'); if(st.mode==='sleep'){ 
  await wait(2600); setLight(lampOn?'normal':'dark'); $('bBright').classList.remove('on'); A.trem=0; await wait(500); if(!alive(t)) return; rest(); A.lid=0.4; await wait(400);
  await wait(say('Besser so.',{pitch:.95})*1000); rest(); xp(1); if(!lampOn) st.dozeAt=performance.now()+6000; }
 const SONGS=['♪ Giß-Moe heiß ich, Kekse mag ich ♪','♪ Kuschel-kuschel, eins zwei drei ♪','♪ Ohren wackeln, Bauch ist rund ♪'];
-async function song(hum){ interact(); if(st.mode==='sleep') await wake(); const t=begin(); mark(hum?'hum':'sing'); if(!hum) note('song'); rest(); A.lid=hum?0.6:0.35; A.earWig=0.6; const duet=!hum&&M.tricks.includes('duet')&&Math.random()<0.5; const own=!hum&&GB.has(M,'ownsong',NOW())&&Math.random()<0.6; const r=(!duet&&window.Giss33&&Giss33.humSong(hum,()=>alive(t)))||V.sing(duet?1.5:1,hum); mouthPlay(r);
+async function song(hum){ interact(); if(st.mode==='sleep') await wake(); const t=begin(); mark(hum?'hum':'sing'); if(!hum) note('song'); rest(); A.lid=hum?0.6:0.35; A.earWig=0.6; const duet=!hum&&M.tricks.includes('duet')&&Math.random()<0.5; const own=!hum&&GB.has(M,'ownsong',NOW())&&Math.random()<0.6; const r=(!duet&&window.Giss33&&Giss33.humSong(hum,()=>alive(t)))||V.sing(duet?1.5:1,false); mouthPlay(r);
  if(!hum) bubble(duet?'♪ Ich sing vor – du singst nach'+nm()+'! ♪':own?SONGS[(Math.random()*SONGS.length)|0]:(known('dance')?'♪ La-la-la ♪':'♪ Lu-la-di-da ♪'),r.dur);
  const t0=performance.now(); let n=0; while(performance.now()-t0<r.dur*1000){ if(!alive(t)) return; A.hz=Math.sin(n*0.9)*0.14; A.hy=Math.sin(n*0.45)*0.1; A.earUp=0.2+Math.sin(n)*0.25; if(n%3===0) fx('♪','',1); n++; await wait(260); }
  rest(); if(!hum){ xp(1); learnedSay(); } }
@@ -443,20 +444,22 @@ function loop(now){ now=performance.now(); if(window.Giss33&&Giss33.skipFrame(no
  // Blinzeln / Leerlauf
  if(st.mode!=='sleep'){
   // (Blinzeln: weich & automatisch in gissmoe.js)
-  if(!st.mouth.length&&tok&&!st.game&&!st.busy&&now>nextIdle){ nextIdle=now+7000+Math.random()*8000; idle(now); }
+  if(!st.mouth.length&&tok&&!st.game&&!st.busy&&now>nextIdle){ const lone=now-st.lastInt; nextIdle=now+(7000+Math.random()*8000)*(1+Math.min(4,lone/60000)); idle(now); }
   if(st.dozeAt&&now>st.dozeAt){ st.dozeAt=0; if(st.light==='dark'&&now-st.lastInt>6000) sleep('dark'); }
   // müde nach einer Weile
   if(!st.game&&!st.busy&&now-st.awakeAt>240000&&now-st.lastInt>40000) sleep('tired');
   GB.decay(M,dt); if(now-st.lastInt>90000) GB.lonely(M,dt*1000); moodT+=dt; if(moodT>10){ moodT=0; ui(); }
   hungerT+=dt; if(hungerT>40){ hungerT=0; M.hunger=Math.min(10,M.hunger+1); ui(); save(); }
- } else { if(now>nextSnore){ nextSnore=now+3300; V.snore(); fx('z','z',2); A.sleepB=1; } }
+ } else { if(now>nextSnore){ if(!st.sleptAt) st.sleptAt=now; const asl=now-st.sleptAt; nextSnore=now+(asl<20000?3600:asl<90000?9000:6000); if(asl<90000) V.snore(); fx('z','z',asl<90000?2:1); A.sleepB=1; } }
  GissFun.tick(dt,t); window.GissHair&&GissHair.tick(dt,t); window.GissWear&&GissWear.tick&&GissWear.tick(dt,t); window.GissGames&&GissGames.tick&&GissGames.tick(dt,t); window.GissXmas&&GissXmas.tick(dt,t); window.Giss33&&Giss33.tick(dt,t); vrTick(dt); G.update(dt,t); if(!st.wimmel) R.render(S,cam);
 }
 const JOKES=['Was ist grün und klopft? Ein Klopf-Salat! Hihi!','Warum summen Bienen? Weil sie den Text vergessen haben! Hihi!','Was macht ein Keks unterm Baum? Krümel-Picknick! Hihi!','Wie heißt ein Bumerang, der nicht zurückkommt? Stock! Hihi!'];
 function idle(now){ const r=Math.random(); if(st.lifted) return; const md=GB.mood(M,NOW());
+ /* 3.5: lange nicht angefasst -> nur noch leise umschauen (keine Geräusche, kein Jammern) */
+ const lone=now-st.lastInt; if(lone>180000){ const t=begin(); A.lookX=(Math.random()-.5)*1.2; A.lookY=(Math.random()-.5)*0.5; A.earWig=0.4; setTimeout(()=>{ if(alive(t)){ A.earWig=0; A.lookX=0; A.lookY=0; } },2200); return; }
  if(GissFun.idleHook&&GissFun.idleHook(r)) return; if(window.GissHair&&GissHair.idleHook&&GissHair.idleHook(r)) return;
  if(M.hunger>=2&&GB.snackTime(M,NOW())&&r<0.7){ const t=begin(); mark('snacktime'); A.earUp=0.5; A.pup=1.25; A.lid=0.2; const d=say('Keks-Zeit'+nm()+'!',{pitch:1.1}); fx('🍪','',1); setTimeout(()=>{ if(alive(t)) rest(); },d*1000+300); return; }
- if(M.hunger>=7&&r<0.6) return whine();
+ if(M.hunger>=7&&r<0.6){ if(now-(st.whineAt||0)>60000&&(st.whineN||0)<3){ st.whineAt=now; st.whineN=(st.whineN||0)+1; return whine(); } const t=begin(); bubble('🍪?',1.4); A.earUp=-0.3; setTimeout(()=>{ if(alive(t)) rest(); },1500); return; }
  if(md==='grumpy'&&r<0.5){ const t=begin(); return grumpy(t); }
  if(md==='cuddly'&&r<0.3){ const t=begin(); mark('cuddly'); A.blush=0.8; A.low=0.5; A.lid=0.6; A.hz=0.1; V.purr(1.4); const d=say(Math.random()<.5?'Kuscheln'+nm()+'?':(known('love')?'Hab dich lieb'+nm()+'!':'Mii-bo-lu!')); fx('♥','',2); setTimeout(()=>{ if(alive(t)) rest(); },d*1000+600); return; }
  if(md==='cheeky'&&r<0.3){ const t=begin(); mark('cheeky'); A.brow=1; A.lid=0.55; A.hz=-0.12; A.low=0.6; mouthPlay(V.giggle(4)); bubble(['Hehe … Pfffrt!','Fang mich doch! Hihi!','Ich war das nicht! Hehe.'][(Math.random()*3)|0],1.4); setTimeout(()=>{ if(alive(t)){ A.brow=0; rest(); } },1800); return; }
@@ -467,7 +470,7 @@ function idle(now){ const r=Math.random(); if(st.lifted) return; const md=GB.moo
  const t=begin(); A.lookX=(Math.random()-.5)*1.4; A.lookY=(Math.random()-.5)*0.6; A.hy=A.lookX*0.25; A.earWig=0.6; setTimeout(()=>{ if(alive(t)){ A.earWig=0; } },700); setTimeout(()=>{ if(alive(t)){ A.lookX=0; A.lookY=0; A.hy=0; } },2500);
 }
 GM.k={THREE,V,A,G,st,M,save,say,bubble,fx,toast,mouthPlay,begin,alive,rest,mark,interact,xp,wake,sleep,feed,ui,cam,R,S,stage,shadow,learnedSay,headScreen,glass,base:'test/lib/giss/'}; GissFun.init(GM.k);
- btn('bFood',()=>GissFun.openTray()); btn('bTalk',()=>window.GissTalk?GissTalk.open():GissFun.openTalk()); GissWear.init(GM.k); btn('bWear',()=>GissWear.open()); GissHair.init(GM.k); btn('bHair',()=>GissHair.open()); window.GissTalk&&GissTalk.init(GM.k); window.GissGames&&GissGames.init(GM.k); window.GissXmas&&GissXmas.init(GM.k); window.Giss33&&Giss33.init(GM.k); btn('bGames',()=>GissGames.openMenu());
+ btn('bFood',()=>GissFun.openTray()); btn('bTalk',()=>window.GissTalk?GissTalk.open():GissFun.openTalk()); GissWear.init(GM.k); btn('bWear',()=>GissWear.open()); GissHair.init(GM.k); btn('bHair',()=>GissHair.open()); window.GissTalk&&GissTalk.init(GM.k); window.GissGames&&GissGames.init(GM.k); window.GissXmas&&GissXmas.init(GM.k); window.Giss33&&Giss33.init(GM.k); window.Giss35&&Giss35.init(GM.k); btn('bGames',()=>GissGames.openMenu());
  R.setAnimationLoop(loop); /* 3.4: kein VR-Knopf mehr – Giß-Moe ist kein VR-Spiel */
 GM.proj=(x,y,z)=>{ const v=new THREE.Vector3(x,y,z); G.root.localToWorld(v); v.project(cam); return [(v.x*.5+.5)*innerWidth,(-v.y*.5+.5)*innerHeight]; }; GM.G=G; GM.R=R; GM.cam=cam; GM.vr={vrMode,ctl,ctlHit,vrTick,stage}; GM.ready=true; GM.GB=GB; GM.api={doTrick,idle,greetEvents,feed,tickle,purr,happy,wake,sleep,water,bright,song,dance,sneeze,lift};
 })().catch(e=>{ console.error(e); document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;top:40%;left:0;right:0;text-align:center;color:#fff;font:18px system-ui">Giß-Moe konnte nicht laden: '+e.message+'</div>'); });

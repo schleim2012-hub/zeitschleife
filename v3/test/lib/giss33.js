@@ -324,14 +324,21 @@ function note(inst,row,when,vel){ const c=K.V.ctx; if(!c||c.state!=='running') r
  /* Reserve, falls ein Ton (noch) nicht geladen ist: kleiner Synth */
  if(I.perc){ K.V.noise&&K.V.noise(when,0.09,'bandpass',inst==='drum'?180:1400+row*120,0.5*vel,1.2); return; }
  const o=c.createOscillator(), g=c.createGain(); o.frequency.value=f; o.type=inst==='bell'?'sine':'triangle'; g.gain.setValueAtTime(0.0001,when); g.gain.exponentialRampToValueAtTime(0.3*vel,when+0.01); g.gain.exponentialRampToValueAtTime(0.0001,when+0.7); o.connect(g).connect(out); o.start(when); o.stop(when+0.75); }
-function mmSongs(){ try{ return JSON.parse(localStorage.getItem('gissmoe_33_songs')||'[]')||[]; }catch(e){ return []; } }
+/* 3.5: Lieder ohne Plätze-Limit, mit Namen; alte ①②③-Plätze werden einmalig übernommen (alte Daten bleiben liegen) */
+function mmSongs(){ try{ let S=JSON.parse(localStorage.getItem('gissmoe_35_songs')||'null'); if(!S){ S=[]; let old=[]; try{ old=JSON.parse(localStorage.getItem('gissmoe_33_songs')||'[]')||[]; }catch(e){} old.forEach((o,i)=>{ if(o&&o.g) S.push(Object.assign({id:Date.now()-100+i,name:'Lied '+(S.length+1),t:Date.now()},o)); }); localStorage.setItem('gissmoe_35_songs',JSON.stringify(S)); } return S; }catch(e){ return []; } }
+function mmList(){ const ov=document.createElement('div'); ov.className='fl35'; ['pointerdown','pointerup','click'].forEach(ev=>ov.addEventListener(ev,e=>e.stopPropagation()));
+ ov.innerHTML='<div class="hd"><b>📂 Meine Lieder</b><button class="x">✕</button></div><div class="lst"></div>'; document.body.appendChild(ov); const lst=ov.querySelector('.lst'); ov.querySelector('.x').onclick=()=>ov.remove();
+ const S=mmSongs(); if(!S.length){ lst.innerHTML='<p class="empty">Noch keine Lieder gespeichert.<br>Bau ein Lied und tippe auf <b>💾 Speichern</b>!</p>'; return; }
+ S.slice().reverse().forEach(z=>{ const c=document.createElement('div'); c.className='card'; c.innerHTML='<div style="font-size:40px;width:64px;text-align:center">🎵</div><div class="inf"><b></b><small>'+(z.g?z.g.length:0)+' Töne'+(z.t?' · '+new Date(z.t).toLocaleDateString('de-DE'):'')+'</small></div><div class="act"><button class="op">▶ Öffnen</button><button class="de">🗑️</button></div>'; c.querySelector('b').textContent=z.name; lst.appendChild(c);
+  c.querySelector('.op').onclick=()=>{ ov.remove(); mm.sid=z.id; mmLoad(z); mm.nameUI&&mm.nameUI(); };
+  c.querySelector('.de').onclick=()=>{ if(c.classList.contains('ask')){ const L=mmSongs().filter(q=>q.id!==z.id); try{ localStorage.setItem('gissmoe_35_songs',JSON.stringify(L)); }catch(e){} if(mm.sid===z.id){ mm.sid=null; mm.nameUI&&mm.nameUI(); } c.remove(); return; } c.classList.add('ask'); c.querySelector('.de').textContent='Wirklich löschen?'; setTimeout(()=>{ if(c.isConnected){ c.classList.remove('ask'); c.querySelector('.de').textContent='🗑️'; } },3500); }; }); }
 function buildMM(){ const o=document.createElement('div'); o.id='mm33'; o.className='o33';
  o.innerHTML='<div class="hd"><b>🎹 Moe-Musik</b><button class="x" aria-label="Schließen">✕</button></div>'+
  '<div class="bar inst sc">'+INST.map((i,n)=>'<button data-i="'+i.id+'"'+(n?'':' class="on"')+'><i>'+i.e+'</i>'+i.n+'</button>').join('')+'</div>'+
  '<div class="bar bgs sc"><span class="cnt">🖼️</span>'+MMBG.map((b,n)=>'<button data-bg="'+b.id+'"'+(n?'':' class="on"')+'>'+b.e+' '+b.n+'</button>').join('')+'</div>'+
  '<div class="gridw"><div class="grid"></div></div>'+
  '<div class="bar sc"><button class="play">▶ Abspielen</button><button class="tempo">🐢 Langsam</button><button class="demo">🎼 Beispiel</button><button class="clr">🗑️ Leeren</button></div>'+
- '<div class="bar slots sc"><span class="cnt">💾</span><button data-s="0">①</button><button data-s="1">②</button><button data-s="2">③</button><span class="cnt">📂</span><button data-l="0">①</button><button data-l="1">②</button><button data-l="2">③</button></div><img class="moe" alt="">';
+ '<div class="bar slots sc"><button class="ssave" style="background:linear-gradient(180deg,#9be7c4,#3fb68b);border-color:#2f9a72;color:#0f3d2c;min-width:140px">💾 Speichern</button><button class="slist">📂 Meine Lieder</button><button class="snew">🆕 Neu</button><span class="cnt sname"></span></div><img class="moe" alt="">';
  document.body.appendChild(o); ['pointerdown','pointerup','click'].forEach(ev=>o.addEventListener(ev,e=>e.stopPropagation()));
  const grid=o.querySelector('.grid'); const fitG=()=>{ const w=o.querySelector('.gridw'); const cs=Math.max(36,Math.min(64,Math.floor((w.clientHeight-16)/8)-3)); o.style.setProperty('--cs',cs+'px'); grid.style.gridTemplateColumns='30px repeat('+COLS+','+cs+'px)'; }; o._fit=fitG; addEventListener('resize',()=>{ if(o.classList.contains('show')) fitG(); });
  const cells=[]; for(let r=0;r<8;r++){ const l=document.createElement('div'); l.className='cell lab'; l.textContent=RN[r]+(r===0?'²':''); grid.appendChild(l); cells[r]=[]; for(let c=0;c<COLS;c++){ const d=document.createElement('div'); d.className='cell'+((c>>2)%2?' b4':''); d.dataset.r=r; d.dataset.c=c; grid.appendChild(d); cells[r][c]=d; } }
@@ -347,8 +354,13 @@ function buildMM(){ const o=document.createElement('div'); o.id='mm33'; o.classN
  o.querySelector('.tempo').textContent='🚶 Normal';
  o.querySelector('.demo').addEventListener('click',()=>{ mmLoad(DEMO); });
  o.querySelector('.clr').addEventListener('click',()=>{ mmStop(); [...mm.g.keys()].forEach(k=>{ const [c,r]=k.split(':').map(Number); setCell(c,r,null); }); });
- o.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{ const L=mmSongs(); L[+b.dataset.s]={bpm:mm.bpm,bg:mm.bg,g:[...mm.g].map(([k,i])=>{ const [c,r]=k.split(':').map(Number); return [c,r,i]; })}; try{ localStorage.setItem('gissmoe_33_songs',JSON.stringify(L)); K.toast('💾 Lied '+(+b.dataset.s+1)+' gespeichert!'); clipW('Gespeichert! Super!'); }catch(e){ K.toast('Speicher ist voll 😕'); } }));
- o.querySelectorAll('[data-l]').forEach(b=>b.addEventListener('click',()=>{ const s=mmSongs()[+b.dataset.l]; if(s) mmLoad(s); else K.toast('Platz '+(+b.dataset.l+1)+' ist noch leer'); }));
+ const sname=o.querySelector('.sname'); mm.nameUI=()=>{ const S=mmSongs(); const c=S.find(z=>z.id===mm.sid); sname.textContent=c?'🎵 '+c.name:''; };
+ o.querySelector('.ssave').addEventListener('click',()=>{ const S=mmSongs(); let c=S.find(z=>z.id===mm.sid); if(!c){ let n=S.length+1; const names=new Set(S.map(z=>z.name)); while(names.has('Lied '+n)) n++; c={id:Date.now(),name:'Lied '+n}; S.push(c); mm.sid=c.id; }
+  Object.assign(c,{t:Date.now(),bpm:mm.bpm,bg:mm.bg,g:[...mm.g].map(([k,i])=>{ const [cc,r]=k.split(':').map(Number); return [cc,r,i]; })});
+  try{ localStorage.setItem('gissmoe_35_songs',JSON.stringify(S)); mm.nameUI(); K.toast('💾 „'+c.name+'“ gespeichert!<br>Zu finden unter 📂 Meine Lieder'); clipW('Dein Lied ist gespeichert!'); }catch(e){ K.toast('😕 Speichern hat nicht geklappt'); } });
+ o.querySelector('.snew').addEventListener('click',()=>{ mm.sid=null; mmLoad({bpm:mm.bpm,bg:mm.bg,g:[]}); mm.nameUI(); });
+ o.querySelector('.slist').addEventListener('click',()=>mmList());
+
  o.querySelector('.x').addEventListener('click',X.closeMusic); }
 function mmLoad(s){ mmStop(); if(s.bg&&mm.setBg) mm.setBg(s.bg); [...mm.g.keys()].forEach(k=>{ const [c,r]=k.split(':').map(Number); mm.set(c,r,null); }); (s.g||[]).forEach(([c,r,i])=>{ if(c<COLS&&r<8) mm.set(c,r,i); }); if(s.bpm) mm.bpm=s.bpm; }
 function mmPlay(){ const c=K.V.ctx; if(!c) return; mm.play=true; mm.step=0; mm.next=c.currentTime+0.08; mm.o.querySelector('.play').textContent='⏹ Stopp';
@@ -394,17 +406,19 @@ function bgPaint(x,id,W,H){ const R=rnd(7), g=(a,b,c,d)=>x.createLinearGradient(
 function fbSize(){ return innerHeight>innerWidth*1.05?[600,800]:[800,600]; }
 function buildFB(){ const o=document.createElement('div'); o.id='fb33'; o.className='o33';
  o.innerHTML='<div class="hd"><b>🎬 Daumenkino</b><span class="cnt fc"></span><button class="x" aria-label="Schließen">✕</button></div>'+
- '<div class="tabs"><button data-tab="draw" class="on">✏️ Malen</button><button data-tab="stamp">🌟 Stempel</button><button data-tab="bg">🖼️ Hintergrund</button><button data-tab="film">💾 Film</button></div>'+
+ '<div class="tabs"><button data-tab="draw" class="on">✏️ Malen</button><button data-tab="stamp">🌟 Stempel</button><button data-tab="bg">🖼️ Hintergrund</button><button data-tab="film">🎞️ Film</button></div>'+
  '<div class="bar sc tb" data-p="draw">'+FCOL.map((c,i)=>'<button class="col'+(i?'':' on')+'" data-c="'+c+'" style="background:'+c+'"></button>').join('')+'<span class="sep"></span><button data-t="s">✏️</button><button data-t="m" class="on">🖍️</button><button data-t="l">🖌️</button><button data-t="e">🧽</button></div>'+
  '<div class="bar sc tb" data-p="stamp" hidden><button data-z="0">S</button><button data-z="1" class="on">M</button><button data-z="2">L</button><span class="sep"></span>'+STAMPS.map(t=>'<button class="st" data-st="'+t+'">'+(t==='moe'?'🐾 Moe':t)+'</button>').join('')+'</div>'+
  '<div class="bar sc tb" data-p="bg" hidden>'+FBG.map((b,i)=>'<button data-bg="'+b.id+'"'+(i?'':' class="on"')+'>'+b.e+' '+b.n+'</button>').join('')+'</div>'+
- '<div class="bar sc tb" data-p="film" hidden><span class="cnt">💾</span><button data-s="0">①</button><button data-s="1">②</button><button data-s="2">③</button><span class="cnt">📂</span><button data-l="0">①</button><button data-l="1">②</button><button data-l="2">③</button><button class="new">🆕 Neuer Film</button></div>'+
+ '<div class="bar sc tb" data-p="film" hidden><button class="new">🆕 Neuer Film</button><button class="list">📂 Meine Filme</button><button class="phone">📲 Aufs Handy</button><button class="kino">🍿 Im Kino zeigen</button></div>'+
+ '<div class="bar sv"><button class="save">💾 Speichern</button><button class="list">📂 Meine Filme</button><span class="fname"></span></div>'+
  '<div class="stage"><canvas class="draw"></canvas></div>'+
  '<div class="strip"></div>'+
  '<div class="bar sc ctl"><button class="add">➕ Bild</button><button class="dup">📄 Kopie</button><button class="undo">↶</button><button class="del">🗑️</button><button class="play">▶ Abspielen</button><button class="spd">🚶 Normal</button></div>';
  document.body.appendChild(o); ['pointerdown','pointerup','click'].forEach(ev=>o.addEventListener(ev,e=>e.stopPropagation()));
+ const st35=document.createElement('style'); st35.textContent='#fb33 .sv{padding:4px 10px;gap:8px}#fb33 .sv .save{background:linear-gradient(180deg,#9be7c4,#3fb68b);border-color:#2f9a72;color:#0f3d2c;font-size:17px;min-width:150px}#fb33 .sv .fname{font:700 15px system-ui;opacity:.75;flex:1;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fb33 .strip canvas{background-size:cover;background-position:center}'; document.head.appendChild(st35);
  const cv=o.querySelector('canvas.draw'), x=cv.getContext('2d');
- fb={o,cv,x,frames:[],undo:[],cur:0,col:FCOL[0],tool:'m',stamp:null,sz:1,bg:'weiss',play:false,fps:6,moe:null,timer:0,W:800,H:600,bgc:document.createElement('canvas')};
+ fb={o,cv,x,frames:[],undo:[],cur:0,col:FCOL[0],tool:'m',stamp:null,sz:1,bg:'weiss',play:false,fps:6,moe:null,timer:0,W:800,H:600,bgc:document.createElement('canvas'),id:null,name:'',changed:false,lru:[],bgThumb:''};
  const fit=()=>{ const st=o.querySelector('.stage'); const W=st.clientWidth-8, H=st.clientHeight-8; const s=Math.max(0.2,Math.min(W/fb.W,H/fb.H)); cv.style.width=Math.floor(fb.W*s)+'px'; cv.style.height=Math.floor(fb.H*s)+'px'; }; fb.fit=fit; addEventListener('resize',()=>{ if(o.classList.contains('show')) fit(); });
  o.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{ o.querySelectorAll('.tabs button').forEach(z=>z.classList.toggle('on',z===b)); o.querySelectorAll('.tb').forEach(p=>p.hidden=p.dataset.p!==b.dataset.tab); requestAnimationFrame(fit); if(b.dataset.tab==='draw'&&fb.tool==='stamp') setTool('m');
   if(b.dataset.tab==='bg'&&!fb.saidBg){ fb.saidBg=1; clipW('Such dir einen Hintergrund aus!'); } }));
@@ -413,52 +427,74 @@ function buildFB(){ const o=document.createElement('div'); o.id='fb33'; o.classN
  o.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.t)));
  o.querySelectorAll('[data-z]').forEach(b=>b.addEventListener('click',()=>{ fb.sz=+b.dataset.z; o.querySelectorAll('[data-z]').forEach(z=>z.classList.toggle('on',z===b)); }));
  o.querySelectorAll('.st').forEach(b=>b.addEventListener('click',()=>{ fb.stamp=b.dataset.st; fb.tool='stamp'; o.querySelectorAll('[data-t]').forEach(z=>z.classList.remove('on')); o.querySelectorAll('.st').forEach(z=>z.classList.toggle('on',z===b)); }));
- o.querySelectorAll('[data-bg]').forEach(b=>b.addEventListener('click',()=>{ setBg(b.dataset.bg); X.sfx('page_flip',0.3,{dur:0.25}); }));
+ o.querySelectorAll('[data-bg]').forEach(b=>b.addEventListener('click',()=>{ setBg(b.dataset.bg); fb.changed=true; X.sfx('page_flip',0.3,{dur:0.25}); }));
  let dr=null; const pos=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*fb.W/r.width,(e.clientY-r.top)*fb.H/r.height]; };
- cv.addEventListener('pointerdown',e=>{ e.preventDefault(); if(fb.play||dr) return; cv.setPointerCapture(e.pointerId); const p=pos(e); pushUndo();
+ cv.addEventListener('pointerdown',e=>{ e.preventDefault(); if(fb.play||dr||!curF().c) return; cv.setPointerCapture(e.pointerId); const p=pos(e); pushUndo(); dirty();
   if(fb.tool==='stamp'&&fb.stamp){ stamp(fb.stamp,p); commit(); return; }
-  const t=fb.tool, f=fb.frames[fb.cur].getContext('2d'); dr={p,id:e.pointerId,f}; f.lineCap='round'; f.lineJoin='round'; f.globalCompositeOperation=t==='e'?'destination-out':'source-over'; f.strokeStyle=fb.col; f.lineWidth=t==='s'?5:t==='l'?30:t==='e'?44:13; f.beginPath(); f.moveTo(p[0],p[1]); f.lineTo(p[0]+0.1,p[1]); f.stroke(); render(); });
+  const t=fb.tool, f=curF().c.getContext('2d'); dr={p,id:e.pointerId,f}; f.lineCap='round'; f.lineJoin='round'; f.globalCompositeOperation=t==='e'?'destination-out':'source-over'; f.strokeStyle=fb.col; f.lineWidth=t==='s'?5:t==='l'?30:t==='e'?44:13; f.beginPath(); f.moveTo(p[0],p[1]); f.lineTo(p[0]+0.1,p[1]); f.stroke(); render(); });
  cv.addEventListener('pointermove',e=>{ if(!dr||dr.id!==e.pointerId) return; const p=pos(e), f=dr.f; f.beginPath(); f.moveTo(dr.p[0],dr.p[1]); f.lineTo(p[0],p[1]); f.stroke(); dr.p=p; if(!fb.rq){ fb.rq=1; requestAnimationFrame(()=>{ fb.rq=0; render(); }); } });
  const up=e=>{ if(!dr||dr.id!==e.pointerId) return; dr.f.globalCompositeOperation='source-over'; dr=null; commit(); }; cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
- o.querySelector('.add').addEventListener('click',()=>{ if(fb.frames.length>=40){ K.toast('Mehr als 40 Bilder passen nicht 😊'); return; } fb.frames.splice(fb.cur+1,0,blank()); fb.cur++; fb.undo=[]; show(); X.sfx('page_flip',0.35,{dur:0.3}); });
- o.querySelector('.dup').addEventListener('click',()=>{ if(fb.frames.length>=40) return; const c=blank(); c.getContext('2d').drawImage(fb.frames[fb.cur],0,0); fb.frames.splice(fb.cur+1,0,c); fb.cur++; fb.undo=[]; show(); X.sfx('page_flip',0.35,{dur:0.3}); });
- o.querySelector('.del').addEventListener('click',()=>{ if(fb.frames.length<=1){ fb.frames[0]=blank(); } else { fb.frames.splice(fb.cur,1); fb.cur=Math.max(0,fb.cur-1); } fb.undo=[]; show(); });
- o.querySelector('.undo').addEventListener('click',()=>{ const u=fb.undo.pop(); if(!u||u.i!==fb.cur) return; const f=fb.frames[fb.cur].getContext('2d'); f.clearRect(0,0,fb.W,fb.H); f.drawImage(u.c,0,0); show(); });
+ /* 3.5: beliebig viele Bilder – nur die zuletzt benutzten liegen ungepackt im Speicher, der Rest als PNG */
+ o.querySelector('.add').addEventListener('click',()=>{ if(fb.play) return; fb.frames.splice(fb.cur+1,0,mkF(blank())); fb.cur++; fb.undo=[]; dirty(); touch(fb.cur); show(); X.sfx('page_flip',0.35,{dur:0.3}); });
+ o.querySelector('.dup').addEventListener('click',()=>{ if(fb.play||!curF().c) return; const c=blank(); c.getContext('2d').drawImage(curF().c,0,0); fb.frames.splice(fb.cur+1,0,mkF(c)); fb.cur++; fb.undo=[]; dirty(); touch(fb.cur); show(); X.sfx('page_flip',0.35,{dur:0.3}); });
+ o.querySelector('.del').addEventListener('click',async()=>{ if(fb.play) return; if(fb.frames.length<=1){ fb.frames[0]=mkF(blank()); } else { fb.frames.splice(fb.cur,1); fb.cur=Math.max(0,fb.cur-1); } fb.undo=[]; dirty(); await ensure(fb.cur); show(); });
+ o.querySelector('.undo').addEventListener('click',()=>{ const u=fb.undo.pop(); if(!u||u.F!==curF()||!u.F.c) return; const f=u.F.c.getContext('2d'); f.clearRect(0,0,fb.W,fb.H); f.drawImage(u.c,0,0); u.F.b=null; thumb(u.F); show(); });
  o.querySelector('.play').addEventListener('click',()=>{ K.V.unlock(); fb.play?fbStop():fbPlay(); });
- o.querySelector('.spd').addEventListener('click',e=>{ fb.fps=fb.fps===6?10:fb.fps===10?3:6; e.target.textContent=fb.fps===3?'🐢 Langsam':fb.fps===10?'🐇 Schnell':'🚶 Normal'; });
- o.querySelector('.new').addEventListener('click',()=>{ fbStop(); newFilm(); });
- o.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{ fbStop(); const L=fbFilms(); const hw=fb.W/2, hh=fb.H/2;
-   L[+b.dataset.s]={v:2,fps:fb.fps,bg:fb.bg,w:fb.W,h:fb.H,f:fb.frames.map(c=>{ const t=document.createElement('canvas'); t.width=hw; t.height=hh; t.getContext('2d').drawImage(c,0,0,hw,hh); return t.toDataURL('image/png'); })};
-   try{ localStorage.setItem('gissmoe_33_films',JSON.stringify(L)); K.toast('💾 Film '+(+b.dataset.s+1)+' gespeichert! ('+fb.frames.length+' Bilder)'); clipW('Gespeichert! Super!'); }catch(e){ K.toast('Speicher ist voll 😕 – lösch einen anderen Film oder nimm weniger Bilder.'); } }));
- o.querySelectorAll('[data-l]').forEach(b=>b.addEventListener('click',async()=>{ fbStop(); const s=fbFilms()[+b.dataset.l]; if(!s){ K.toast('Platz '+(+b.dataset.l+1)+' ist noch leer'); return; }
-   if(s.w&&s.h){ fb.W=s.w; fb.H=s.h; } else { fb.W=640; fb.H=480; } cv.width=fb.W; cv.height=fb.H; setBg(s.bg||'weiss',true);
-   const L=await Promise.all(s.f.map(u=>new Promise(res=>{ const i=new Image(); i.onload=()=>{ const c=blank(); c.getContext('2d').drawImage(i,0,0,fb.W,fb.H); res(c); }; i.onerror=()=>res(blank()); i.src=u; })));
-   fb.frames=L.length?L:[blank()]; fb.cur=0; fb.undo=[]; fb.fps=s.fps||6; fit(); show(); }));
+ o.querySelector('.spd').addEventListener('click',e=>{ fb.fps=fb.fps===6?10:fb.fps===10?3:6; e.target.textContent=fb.fps===3?'🐢 Langsam':fb.fps===10?'🐇 Schnell':'🚶 Normal'; fb.changed=true; });
+ o.querySelector('.new').addEventListener('click',async()=>{ fbStop(); if(fb.changed) await fbSave(true); newFilm(); });
+ o.querySelectorAll('.list').forEach(b=>b.addEventListener('click',async()=>{ fbStop(); if(fb.changed) await fbSave(true); window.Giss35&&Giss35.openList({onOpen:id=>fbLoad(id),onDel:id=>{ if(id===fb.id){ fb.id=null; fb.name=''; fb.changed=true; nameUI(); } }}); }));
+ o.querySelector('.save').addEventListener('click',()=>{ fbStop(); fbSave(false); });
+ o.querySelector('.phone').addEventListener('click',async()=>{ fbStop(); await fbSave(true); const f=fb.id&&await Giss35.getFilm(fb.id); if(f) Giss35.exportUI(f); });
+ o.querySelector('.kino').addEventListener('click',async()=>{ fbStop(); await fbSave(true); const id=fb.id; X.closeFilm(); if(id) Giss35.openKino(id); });
  o.querySelector('.x').addEventListener('click',X.closeFilm);
- function setBg(id,quiet){ fb.bg=id; const b=fb.bgc; b.width=fb.W; b.height=fb.H; bgPaint(b.getContext('2d'),id,fb.W,fb.H); o.querySelectorAll('[data-bg]').forEach(z=>z.classList.toggle('on',z.dataset.bg===id)); if(!quiet) show(); }
+ function setBg(id,quiet){ fb.bg=id; const b=fb.bgc; b.width=fb.W; b.height=fb.H; bgPaint(b.getContext('2d'),id,fb.W,fb.H); const t=document.createElement('canvas'); t.width=96; t.height=Math.round(96*fb.H/fb.W); t.getContext('2d').drawImage(b,0,0,t.width,t.height); fb.bgThumb='url('+t.toDataURL('image/jpeg',0.7)+')'; fb.frames.forEach(F=>{ if(F.t) F.t.style.backgroundImage=fb.bgThumb; }); o.querySelectorAll('[data-bg]').forEach(z=>z.classList.toggle('on',z.dataset.bg===id)); if(!quiet) show(); }
  fb.setBg=setBg;
- function newFilm(){ const [W,H]=fbSize(); fb.W=W; fb.H=H; cv.width=W; cv.height=H; fb.frames=[blank()]; fb.cur=0; fb.undo=[]; setBg(fb.bg||'weiss',true); fit(); show(); }
+ function newFilm(){ const [W,H]=fbSize(); fb.W=W; fb.H=H; cv.width=W; cv.height=H; fb.frames=[]; setBg(fb.bg||'weiss',true); fb.frames=[mkF(blank())]; fb.cur=0; fb.undo=[]; fb.lru=[0]; fb.id=null; fb.name=''; fb.changed=false; fb.fps=6; o.querySelector('.spd').textContent='🚶 Normal'; nameUI(); fit(); show(); }
  fb.newFilm=newFilm; newFilm(); }
+function nameUI(){ const n=fb.o.querySelector('.fname'); if(n) n.textContent=fb.name?('🎞️ '+fb.name+(fb.changed?' *':'')):'🎞️ neuer Film'; }
+function curF(){ return fb.frames[fb.cur]; }
+function dirty(){ const F=curF(); if(F) F.b=null; fb.changed=true; nameUI(); }
 function blank(){ const c=document.createElement('canvas'); c.width=fb.W; c.height=fb.H; return c; }
-function pushUndo(){ const c=blank(); c.getContext('2d').drawImage(fb.frames[fb.cur],0,0); fb.undo.push({i:fb.cur,c}); if(fb.undo.length>10) fb.undo.shift(); }
-function stamp(t,p){ const x=fb.frames[fb.cur].getContext('2d'); const S=[60,110,180][fb.sz];
+function mkF(c,b){ const F={c:c||null,b:b||null,t:null}; const tw=fb.W>fb.H?72:48, th=fb.W>fb.H?54:64; const t=document.createElement('canvas'); t.width=tw*2; t.height=th*2; t.style.width=tw+'px'; t.style.height=th+'px'; t.style.backgroundImage=fb.bgThumb; F.t=t;
+ t.addEventListener('click',async()=>{ if(fb.play) return; const i=fb.frames.indexOf(F); if(i<0) return; await ensure(i); fb.cur=i; fb.undo=[]; show(); }); if(c) thumb(F); return F; }
+function thumb(F,src){ const s=src||F.c; if(!s) return; const x=F.t.getContext('2d'); x.clearRect(0,0,F.t.width,F.t.height); x.drawImage(s,0,0,F.t.width,F.t.height); }
+function toBlob(c){ return new Promise(r=>c.toBlob(b=>r(b),'image/png')); }
+async function ensure(i){ const F=fb.frames[i]; if(!F) return; if(!F.c&&F.b){ const im=await createImageBitmap(F.b); const c=blank(); c.getContext('2d').drawImage(im,0,0,fb.W,fb.H); im.close&&im.close(); F.c=c; } else if(!F.c) F.c=blank(); touch(i); }
+function touch(i){ const F=fb.frames[i]; fb.lru=fb.lru.filter(f=>f!==F&&fb.frames.includes(f)); fb.lru.push(F); const MAX=12;
+ while(fb.lru.length>MAX){ const old=fb.lru.shift(); if(old===curF()||!old.c) continue; (async()=>{ if(!old.b){ const c=old.c; const b=await toBlob(c); if(old.c!==c) return; old.b=b; } if(old!==curF()&&!fb.lru.includes(old)) old.c=null; })(); } }
+function pushUndo(){ const F=curF(); if(!F||!F.c) return; const c=blank(); c.getContext('2d').drawImage(F.c,0,0); fb.undo.push({F,c}); if(fb.undo.length>10) fb.undo.shift(); }
+function stamp(t,p){ const x=curF().c.getContext('2d'); const S=[60,110,180][fb.sz];
  if(t==='moe'){ if(fb.moe){ const h=S*1.6, w=h*fb.moe.width/fb.moe.height; x.drawImage(fb.moe,p[0]-w/2,p[1]-h/2,w,h); } }
  else { x.save(); x.font=S+'px system-ui'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(t,p[0],p[1]); x.restore(); }
  X.sfx(['fun_boing','note_moe','fun_quack'][(Math.random()*3)|0]==='fun_boing'?'fun_boing':'note_moe',0.35,{rate:1.1+Math.random()*0.4}); if(!fb.saidSt){ fb.saidSt=1; clipW('Ein Stempel! Toll!'); } }
-function commit(){ render(); strip(); }
+function commit(){ const F=curF(); if(F) thumb(F); render(); stripMark(); }
 function render(){ const x=fb.x; x.globalCompositeOperation='source-over'; x.clearRect(0,0,fb.W,fb.H); x.drawImage(fb.bgc,0,0);
- if(!fb.play&&fb.cur>0){ x.globalAlpha=0.25; x.drawImage(fb.frames[fb.cur-1],0,0); x.globalAlpha=1; } x.drawImage(fb.frames[fb.cur],0,0);
+ if(!fb.play&&fb.cur>0){ const P=fb.frames[fb.cur-1]; x.globalAlpha=0.25; x.drawImage(P.c||P.t,0,0,fb.W,fb.H); x.globalAlpha=1; } const F=curF(); if(F&&F.c) x.drawImage(F.c,0,0);
  const fc=fb.o.querySelector('.fc'); if(fc) fc.textContent='Bild '+(fb.cur+1)+' von '+fb.frames.length; }
-function strip(){ const s=fb.o.querySelector('.strip'); s.innerHTML=''; const tw=fb.W>fb.H?72:48, th=fb.W>fb.H?54:64; fb.frames.forEach((f,i)=>{ const c=document.createElement('canvas'); c.width=tw*2; c.height=th*2; c.style.width=tw+'px'; c.style.height=th+'px'; const cx=c.getContext('2d'); cx.drawImage(fb.bgc,0,0,tw*2,th*2); cx.drawImage(f,0,0,tw*2,th*2); if(i===fb.cur) c.className='on'; c.addEventListener('click',()=>{ if(fb.play) return; fb.cur=i; fb.undo=[]; show(); }); s.appendChild(c); });
- const on=s.querySelector('.on'); if(on) on.scrollIntoView({inline:'nearest',block:'nearest'}); }
-function show(){ render(); strip(); }
-function fbPlay(){ if(fb.frames.length<2){ K.toast('Mal mindestens 2 Bilder! ➕'); return; } fb.play=true; fb.o.querySelector('.play').textContent='⏹ Stopp'; X.sfx('page_flip',0.5); let i=0; const x=fb.x;
- const st=()=>{ if(!fb.play) return; if(document.hidden||paused){ fbStop(); return; } x.clearRect(0,0,fb.W,fb.H); x.drawImage(fb.bgc,0,0); x.drawImage(fb.frames[i%fb.frames.length],0,0); i++; fb.timer=setTimeout(st,1000/fb.fps); }; st();
+function strip(){ const s=fb.o.querySelector('.strip'); const want=fb.frames.map(F=>F.t); const have=[...s.children]; if(have.length!==want.length||have.some((c,i)=>c!==want[i])){ s.replaceChildren(...want); } stripMark(); }
+function stripMark(){ fb.frames.forEach((F,i)=>F.t.className=i===fb.cur?'on':''); const on=curF()&&curF().t; if(on&&on.isConnected) on.scrollIntoView({inline:'nearest',block:'nearest'}); }
+function show(){ render(); strip(); nameUI(); }
+async function fbSave(quiet){ if(!window.Giss35) return; if(fb.saving) return fb.saving; const run=(async()=>{ const blobs=[]; for(const F of fb.frames){ if(!F.b&&F.c) F.b=await toBlob(F.c); if(!F.b) F.b=await toBlob(blank()); blobs.push(F.b); }
+  const t=document.createElement('canvas'); t.width=160; t.height=Math.round(160*fb.H/fb.W); const tx=t.getContext('2d'); tx.drawImage(fb.bgc,0,0,t.width,t.height); const F0=fb.frames[0]; if(F0.c) tx.drawImage(F0.c,0,0,t.width,t.height); else { const im=await createImageBitmap(F0.b); tx.drawImage(im,0,0,t.width,t.height); im.close&&im.close(); }
+  if(!fb.name) fb.name=await Giss35.nextName();
+  const rec={name:fb.name,t:Date.now(),fps:fb.fps,bg:fb.bg,w:fb.W,h:fb.H,n:blobs.length,thumb:t.toDataURL('image/jpeg',0.75),frames:blobs}; if(fb.id) rec.id=fb.id;
+  try{ const id=await Giss35.putFilm(rec); if(!fb.id) fb.id=id; fb.changed=false; nameUI(); if(!quiet){ K.toast('💾 „'+fb.name+'“ gespeichert! ('+blobs.length+' Bilder)<br>Zu finden unter 📂 Meine Filme'); clipW('Gespeichert! Super!'); } else if(quiet==='close') K.toast('💾 Dein Film „'+fb.name+'“ ist gespeichert.'); return true; }
+  catch(e){ console.error(e); K.toast('😕 Speichern hat nicht geklappt – ist das Handy voll?'); return false; } })(); fb.saving=run; try{ return await run; } finally{ fb.saving=null; } }
+async function fbLoad(id){ const s=await Giss35.getFilm(id); if(!s) return; fbStop(); fb.W=s.w||640; fb.H=s.h||480; fb.cv.width=fb.W; fb.cv.height=fb.H; fb.frames=[]; fb.setBg(s.bg||'weiss',true);
+ fb.frames=s.frames.map(b=>mkF(null,b)); fb.cur=0; fb.undo=[]; fb.lru=[]; fb.fps=s.fps||6; fb.o.querySelector('.spd').textContent=fb.fps===3?'🐢 Langsam':fb.fps===10?'🐇 Schnell':'🚶 Normal';
+ fb.id=s.id; fb.name=s.name; fb.changed=false;
+ await ensure(0); fb.fit(); show();
+ for(let i=0;i<fb.frames.length;i++){ const F=fb.frames[i]; if(F.c) continue; try{ const im=await createImageBitmap(F.b); thumb(F,im); im.close&&im.close(); }catch(e){} if(i%4===3) await new Promise(r=>setTimeout(r,0)); } }
+function fbPlay(){ if(fb.frames.length<2){ K.toast('Mal mindestens 2 Bilder! ➕'); return; } fb.play=true; fb.o.querySelector('.play').textContent='⏹ Stopp'; X.sfx('page_flip',0.5); let i=0; const x=fb.x; const pc=new Map();
+ const get=async j=>{ const F=fb.frames[j]; if(!F) return null; if(F.c) return F.c; if(pc.has(j)) return pc.get(j); const im=await createImageBitmap(F.b); pc.set(j,im); if(pc.size>10){ for(const k of pc.keys()){ if(k!==j&&Math.abs(k-j)>3){ const v=pc.get(k); v.close&&v.close(); pc.delete(k); break; } } } return im; };
+ const st=async()=>{ if(!fb.play){ pc.forEach(v=>v.close&&v.close()); return; } if(document.hidden||paused){ fbStop(); return; } const n=fb.frames.length, j=i%n, t0=performance.now(); const im=await get(j); if(!fb.play) return; x.clearRect(0,0,fb.W,fb.H); x.drawImage(fb.bgc,0,0); if(im) x.drawImage(im,0,0,fb.W,fb.H); get((j+1)%n); get((j+2)%n); i++; fb.timer=setTimeout(st,Math.max(5,1000/fb.fps-(performance.now()-t0))); }; st();
  if(!fb.said){ fb.said=1; clipW('Toll gemalt! Jetzt spielen wir ihn ab!'); } else if(Math.random()<0.4) clipW('Das ist ja ein richtiges Kunstwerk!'); }
 function fbStop(){ if(!fb) return; fb.play=false; clearTimeout(fb.timer); fb.o.querySelector('.play').textContent='▶ Abspielen'; render(); }
-X.openFilm=function(){ if(!fb) buildFB(); homeMusic(false); try{ fb.moe=GissWear.snap(); }catch(e){} fb.o.classList.add('show'); K.st.busy=true; K.V.unlock(); requestAnimationFrame(()=>{ fb.fit(); show(); }); setTimeout(()=>clipW('Wir malen einen Film! Bild für Bild!'),300); };
-X.closeFilm=function(){ if(!fb) return; fbStop(); fb.o.classList.remove('show'); K.st.busy=false; K.interact(); if(isHome()) homeMusic(true); };
-X._fb=()=>fb&&{n:fb.frames.length,cur:fb.cur,play:fb.play,bg:fb.bg,W:fb.W,H:fb.H,cssW:fb.cv.clientWidth,cssH:fb.cv.clientHeight,vw:innerWidth,vh:innerHeight,ink:(()=>{ const d=fb.frames[fb.cur].getContext('2d').getImageData(0,0,fb.W,fb.H).data; let n=0; for(let i=3;i<d.length;i+=16) if(d[i]>0) n++; return n; })()};
+X.openFilm=function(id){ if(!fb) buildFB(); homeMusic(false); try{ fb.moe=GissWear.snap(); }catch(e){} fb.o.classList.add('show'); K.st.busy=true; K.V.unlock(); requestAnimationFrame(()=>{ fb.fit(); show(); }); if(typeof id==='number') fbLoad(id); setTimeout(()=>clipW('Wir malen einen Film! Bild für Bild!'),300); };
+X.closeFilm=async function(){ if(!fb) return; fbStop(); /* 3.5: nichts geht verloren – beim Schließen automatisch speichern */ const ink=fb.frames.length>1||fb.changed; if(fb.changed&&ink) await fbSave('close'); fb.o.classList.remove('show'); K.st.busy=false; K.interact(); if(isHome()) homeMusic(true); };
+X._bgPaint=bgPaint; X.homeMusic=homeMusic;
+X._fb=()=>fb&&{n:fb.frames.length,cur:fb.cur,play:fb.play,bg:fb.bg,W:fb.W,H:fb.H,id:fb.id,name:fb.name,changed:fb.changed,loaded:fb.frames.filter(F=>F.c).length,cssW:fb.cv.clientWidth,cssH:fb.cv.clientHeight,vw:innerWidth,vh:innerHeight,ink:(()=>{ const c=fb.frames[fb.cur].c; if(!c) return -1; const d=c.getContext('2d').getImageData(0,0,fb.W,fb.H).data; let n=0; for(let i=3;i<d.length;i+=16) if(d[i]>0) n++; return n; })()};
+X._fbSave=q=>fbSave(q); X._fbLoad=id=>fbLoad(id);
 /* ---------- Init ---------- */
 X.init=function(k){ K=k; THREE=k.THREE; const st=document.createElement('style'); st.textContent=CSS; document.head.appendChild(st);
  if(CFG.vol!=null&&K.V.setVol) K.V.setVol(CFG.vol); else K.V.vol=CFG.vol;

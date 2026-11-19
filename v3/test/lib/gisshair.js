@@ -9,7 +9,7 @@ const COLORS=[
  {id:'silber',n:'Silber',c:['#7d808a','#f2f4f8']},{id:'zucker',n:'Zuckerwatte',c:['#ff8ccf','#8fd8ff'],mix:1},{id:'regen',n:'Regenbogen',c:['#ff4040','#40a0ff'],rainbow:1}];
 const STYLES=[
  {id:'natur',e:'🙂',n:'Wuschel',min:0,day:0},{id:'scheitel',e:'💁',n:'Scheitel',min:0.05,day:0},{id:'igel',e:'🦔',n:'Igel',min:0,day:0},
- {id:'iro',e:'🤘',n:'Iro',min:0,day:1},{id:'zoepfe',e:'🎀',n:'Zöpfchen',min:0.1,day:2},{id:'zopf',e:'🐴',n:'Pferdeschwanz',min:0.11,day:3},
+ {id:'iro',e:'🤘',n:'Irokese',min:0,day:0},{id:'mittel',e:'🙆',n:'Mittelscheitel',min:0.06,day:0},{id:'flecht',e:'🥨',n:'Flechtzopf',min:0.1,day:0},{id:'zoepfe',e:'🎀',n:'Zöpfchen',min:0.1,day:2},{id:'zopf',e:'🐴',n:'Pferdeschwanz',min:0.11,day:3},
  {id:'locken',e:'🌀',n:'Locken',min:0.06,day:4},{id:'dutt',e:'🍩',n:'Dutt',min:0.1,day:5}];
 const CUTS=[{n:'Ganz ab',L:0},{n:'Ganz kurz',L:0.04},{n:'Kurz',L:0.07},{n:'Mittel',L:0.11},{n:'Lang',L:0.17}];
 /* ---------- Zustand ---------- */
@@ -49,21 +49,25 @@ function strand(R,L,style,mess,hat){ const p0=add(R.p,R.n,0.012), n=R.n, r=R.r; 
  const own=[r[1]-0.5,r[2]-0.5,r[3]-0.5];
  let gravity=Math.min(1.3,Math.max(0.08,(Lr-0.04)*7)), stiff=0, part=0.04;
  if(hat){ if(y>0.9) return null; dir=nrm(add(n,[0,-1,0],0.9)); gravity=1.4; }
- else if(style==='iro'){ if(Math.abs(x)<0.065){ Lr=Math.max(0.09,Lr*1.15); dir=nrm(add(n,[0,1,-0.15],0.9)); gravity=-0.05; stiff=1; } else { Lr=0.016; dir=n; gravity=0; } }
+ else if(style==='iro'){ if(Math.abs(x)<0.07){ const fz=Math.max(-1,Math.min(1,z/0.3)); Lr=Math.max(0.12,Math.min(0.2,Lr*1.4))*(1-0.25*Math.abs(fz))*(0.9+0.2*r[0]); dir=nrm(add(add(n,[0,1.2,0],1),[x*2,0,fz*0.35],1)); gravity=-0.05; stiff=1; } else { Lr=0.012; dir=n; gravity=0; } }
+ else if(style==='mittel'){ const s=x>=0?1:-1; dir=nrm(add(add(n,[s*1.1,0.15,0],0.8),[0,-0.35,-0.05],1)); if(front){ dir=nrm([s*0.95,-0.45,0.25]); Lr=Math.min(Lr,0.12+0.04*mess); } if(Math.abs(x)<0.012&&y>0.9) Lr*=0.5; }
+ else if(style==='flecht'){ const s=x>0?1:-1; dir=nrm(add(add(n,[0,0.35,0],1),[s*0.1,0,-0.6],1)); }
  else if(style==='igel'){ Lr=Math.min(Lr,0.115)*(0.9+0.2*r[0]); dir=nrm(add(add(n,[0,1,0],0.35),cn,0.7)); gravity=0.02; stiff=1; }
  else if(style==='scheitel'){ const s=x>part?1:-1; dir=nrm(add(add(n,[s,0.25,0],0.8),[0,0,-0.2],1)); if(front){ dir=nrm([0.9,-0.25,0.35]); Lr=Math.min(Lr,0.1+0.05*mess); } }
- else { const s=x>0?1:-1; dir=nrm(add(add(n,[0,0.35-Math.max(0,Lr-0.1)*3.2,0],1),[s,0,0],0.12+Math.max(0,Lr-0.1)*2)); if(front&&style!=='zopf'&&style!=='zoepfe'&&style!=='dutt'){ dir=nrm(add(n,[0,-0.7,0.25],1)); Lr=Math.min(Lr,0.065+mess*0.07); } }
+ else { const s=x>0?1:-1; dir=nrm(add(add(n,[0,0.35-Math.max(0,Lr-0.1)*3.2,0],1),[s,0,0],0.12+Math.max(0,Lr-0.1)*2)); if(front&&style!=='zopf'&&style!=='zoepfe'&&style!=='dutt'&&style!=='flecht'){ dir=nrm(add(n,[0,-0.7,0.25],1)); Lr=Math.min(Lr,0.065+mess*0.07); } }
  dir=nrm(add(add(dir,own,mess*0.55),cn,mess*0.8));
  // Ziel-Punkte (Zopf/Zöpfe/Dutt)
  let G=null, tail=null;
  if(!hat&&style==='zopf'){ G=[0,1.0,-0.2]; tail=[0,1.5,-0.3]; }
  if(!hat&&style==='zoepfe'){ const s=x>0?1:-1; G=[s*0.215,0.94,-0.06]; tail=[s*1,1.0,0.05]; }
  if(!hat&&style==='dutt'){ G=[0,1.025,-0.08]; }
+ if(!hat&&style==='flecht'){ G=[0,0.9,-0.33]; }
  const seg=Lr/SEG; let p=p0.slice(), d=dir.slice(), gathered=false, gi=0;
  for(let i=1;i<=SEG;i++){ let st=seg;
   if(G&&!gathered){ const to=[G[0]-p[0],G[1]-p[1],G[2]-p[2]], dl=Math.hypot(...to); const need=Math.max(seg,dl/Math.max(1,(SEG*0.45-i+1)));
    if(dl<0.02||i>SEG*0.5){ gathered=true; gi=i; p=G.map((g,j)=>g+(r[j+1]-0.5)*0.03); }
    else { d=nrm(to); st=Math.min(dl,Math.max(seg,need)); p=add(p,d,st); collide(p,0.034); pts.push(p.slice()); continue; } }
+  if(G&&gathered&&style==='flecht') break; /* 3.5: Strähnen enden am Zopfansatz, der Zopf selbst ist ein eigenes Modell */
   if(G&&gathered){ if(style==='dutt'){ const k=(i-gi)/(SEG-gi+1), a=r[0]*6.283+k*9, rr=0.078*(1-0.3*k)+(r[1]-0.5)*0.014; p=[G[0]+Math.cos(a)*rr,G[1]+0.055+Math.sin(k*3.14)*0.035+(r[2]-0.5)*0.015,G[2]-0.03+Math.sin(a)*rr]; pts.push(p.slice()); continue; }
    const tl=Math.max(0.07,Lr*1.35), ts=tl/(SEG-gi+1); const kk=(i-gi)/(SEG-gi+1); d=nrm(add(add(d.map(v=>v*0.45),tail,1-kk*0.6),[0,-1,0],2.6*kk*kk)); d=nrm(add(d,own,0.25+mess*0.3)); p=add(p,d,ts); pts.push(p.slice()); continue; }
   if(!stiff) d=nrm(add(d,[0,-1,0],gravity*0.11*i/SEG*3));
@@ -87,9 +91,21 @@ function buildGeo(){ const L=H.len(), mess=H.mess(), s=S(), hat=!!(K.M.wear&&(K.
  g.setAttribute('aT',new THREE.Float32BufferAttribute(at,2)); g.setAttribute('aRnd',new THREE.Float32BufferAttribute(rn,2)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));
  g.setIndex(vb>65000?new THREE.Uint32BufferAttribute(idx,1):new THREE.Uint16BufferAttribute(idx,1)); g.computeBoundingSphere();
  if(mesh){ mesh.geometry.dispose(); mesh.geometry=g; } else { mesh=new THREE.Mesh(g,mat); mesh.frustumCulled=false; mesh.name='hair'; K.G.head.add(mesh); }
- mat.uniforms.uGath.value=(!hat&&/^(zopf|zoepfe|dutt)$/.test(s.style))?1:0; mat.uniforms.uW.value=s.style==='igel'||s.style==='iro'?0.0085:0.0068;
+ mat.uniforms.uGath.value=(!hat&&/^(zopf|zoepfe|dutt|flecht)$/.test(s.style))?1:0; mat.uniforms.uW.value=s.style==='igel'||s.style==='iro'?0.0085:s.style==='flecht'?0.0075:0.0068;
  // Haargummi / Schleifen
  if(tie){ K.G.head.remove(tie); tie=null; }
+ if(!hat&&s.style==='flecht'){ tie=new THREE.Group(); const c=COLORS.find(x=>x.id===s.color)||COLORS[0]; const tl=Math.max(0.17,Math.min(0.42,L*2.3)), NS=Math.max(7,Math.round(tl/0.034));
+  const c0=new THREE.Color(c.c[0]), c1=new THREE.Color(c.c[1]); const mats=[];
+  for(let i=0;i<NS;i++){ const k=i/(NS-1); let col; if(c.rainbow) col=new THREE.Color().setHSL(k*0.85,0.8,0.55); else col=c0.clone().lerp(c1,0.25+0.55*k);
+   const m=new THREE.MeshPhysicalMaterial({color:col,roughness:0.55,sheen:0.8,sheenColor:new THREE.Color(0xffffff),sheenRoughness:0.5,clearcoat:0.25}); mats.push(m);
+   const w=0.034*(1-0.42*k), y=0.885-k*tl, zz=-0.335-k*0.075-Math.sin(k*1.6)*0.02;
+   [-1,1].forEach(q=>{ const lobe=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),m); lobe.scale.set(w*0.62,w*0.95,w*0.5); lobe.position.set(q*w*0.42*(i%2?1:-1)*0.9,y+(q>0?0.006:-0.006),zz); lobe.rotation.z=q*0.62; lobe.rotation.x=0.25; tie.add(lobe); }); }
+  const tm=new THREE.MeshPhysicalMaterial({color:0x7ad0ff,roughness:0.4,clearcoat:0.6});
+  const t1=new THREE.Mesh(new THREE.TorusGeometry(0.024,0.009,10,24),tm); t1.position.set(0,0.9,-0.33); t1.rotation.x=Math.PI/2-0.35; tie.add(t1);
+  const ye=0.885-tl-0.012, ze=-0.335-0.075-Math.sin(1.6)*0.02; const t2=new THREE.Mesh(new THREE.TorusGeometry(0.016,0.007,10,24),tm); t2.position.set(0,ye+0.012,ze); t2.rotation.x=Math.PI/2; tie.add(t2);
+  [-1,1].forEach(q=>{ const l=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),tm); l.scale.set(0.022,0.013,0.008); l.position.set(q*0.022,ye+0.014,ze-0.012); l.rotation.z=q*0.4; tie.add(l); });
+  const tuft=new THREE.Mesh(new THREE.ConeGeometry(0.016,0.05,12),mats[mats.length-1]); tuft.position.set(0,ye-0.02,ze); tuft.rotation.x=Math.PI; tie.add(tuft);
+  K.G.head.add(tie); }
  if(!hat&&(s.style==='zopf'||s.style==='zoepfe')){ tie=new THREE.Group(); const tm=new THREE.MeshPhysicalMaterial({color:s.style==='zoepfe'?0xff6fa8:0xffd23a,roughness:0.4,clearcoat:0.6});
   const gs=s.style==='zopf'?[[0,1.0,-0.2]]:[[-0.215,0.94,-0.06],[0.215,0.94,-0.06]];
   gs.forEach(G=>{ const t=new THREE.Mesh(new THREE.TorusGeometry(0.022,0.009,10,24),tm); t.position.fromArray(G); t.lookAt(new THREE.Vector3(G[0]*3,G[1]-0.1,G[2]*1.5-0.05)); tie.add(t);
@@ -188,11 +204,11 @@ function snip(){ const V=K.V, c=V.ctx; if(!c) return; const t=c.currentTime+0.01
 H.style=async function(id){ const k=K, s=S(), x=STYLES.find(q=>q.id===id); if(!s.on){ s.on=true; s.L0=Math.max(0.07,x.min+0.015); s.t0=Date.now(); s.seenL=null; } if(H.len()<x.min){ k.say('Dafür sind meine Haare noch zu kurz!'); return; }
  if(k.M.wear&&k.M.wear.hat&&id!=='natur'){ k.toast('🎩 Erst den Hut absetzen – sonst sieht man die Frisur nicht!'); }
  s.style=id; s.m0=0; s.ct=Date.now(); k.save(); const t=k.begin(); k.rest(); k.A.trem=0.6; K.fx('✨','',5); k.V.chime(); await wait(350); H.refresh(); fill(); k.A.trem=0; k.A.lid=0.25; k.A.low=0.7; k.A.blush=0.9; k.A.earWig=1; k.xp(1);
- const L={natur:'Wuschelig!',scheitel:'Sehr elegant!',igel:'Stachelig wie ein Igel!',iro:'Ich bin ein Rocker!',zoepfe:'Zöpfchen! Wie süß!',zopf:'Pferdeschwanz! Hü-hott!',locken:'Locken! Boing, boing!',dutt:'Ein Dutt wie eine Ballerina!'}[id];
+ const L={natur:'Wuschelig!',scheitel:'Sehr elegant!',igel:'Stachelig wie ein Igel!',iro:'Ein Irokese! Ich bin ein Rocker!',mittel:'Mittelscheitel! Ganz ordentlich!',flecht:'Ein Flechtzopf! Wie eine Prinzessin!',zoepfe:'Zöpfchen! Wie süß!',zopf:'Pferdeschwanz! Hü-hott!',locken:'Locken! Boing, boing!',dutt:'Ein Dutt wie eine Ballerina!'}[id];
  await wait(k.say(L)*1000+300); if(k.alive(t)) k.rest(); };
 H.dye=async function(id){ const k=K, s=S(); if(s.color===id) return; const t=k.begin(); k.rest(); k.A.lid=1; k.A.paw=1; const c=COLORS.find(x=>x.id===id);
  const p=k.headScreen(0.98); for(let i=0;i<10;i++) setTimeout(()=>{ const e=document.createElement('div'); e.className='fx'; e.textContent=['✨','🫧','💫'][i%3]; e.style.left=(p[0]+(Math.random()-.5)*180)+'px'; e.style.top=p[1]+'px'; e.style.setProperty('--dx',((Math.random()-.5)*80)+'px'); document.body.appendChild(e); setTimeout(()=>e.remove(),2300); },i*90);
- k.V.noise&&k.V.noise(k.V.t(),0.6,'highpass',3000,0.12,1); await wait(700); s.color=id; k.save(); colorUniforms(); fill(); k.A.paw=0; k.A.lid=0.2; k.A.pup=1.3; k.A.low=0.6; k.A.blush=0.8; k.A.earWig=1.2; k.xp(1);
+ k.V.noise&&k.V.noise(k.V.t(),0.6,'highpass',3000,0.12,1); await wait(700); s.color=id; k.save(); colorUniforms(); if(s.style==='flecht'){ built=''; buildGeo(); } fill(); k.A.paw=0; k.A.lid=0.2; k.A.pup=1.3; k.A.low=0.6; k.A.blush=0.8; k.A.earWig=1.2; k.xp(1);
  const L={natur:'Wieder ganz natürlich!',regen:'Regenbogen-Haare! Wow!',zucker:'Wie Zuckerwatte!'}[id]||('Ich hab jetzt '+c.n.toLowerCase()+'e Haare!'); await wait(k.say(id==='regen'||id==='zucker'||id==='natur'?L:'Neue Haarfarbe! Toll!')*1000+300); if(k.alive(t)) k.rest(); };
 H.idleHook=function(r){ if(!H.needs()||r>0.2) return false; const k=K, t=k.begin(); k.rest(); k.A.lookY=0.5; k.A.earUp=-0.3; k.A.lid=0.4; k.A.brow=-0.3;
  const L=H.len()>0.2?['Meine Haare sind sooo lang! Ich seh fast nix!','Friseur bitte! Meine Haare kitzeln!']:['Meine Haare sind ganz zerzaust!','Kämmst du mir die Haare?'];
