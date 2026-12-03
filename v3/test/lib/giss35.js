@@ -173,7 +173,7 @@ X._loops=()=>LOOPSRC.size;
 let dbP=null;
 function db(){ if(dbP) return dbP; dbP=new Promise((res,rej)=>{ const r=indexedDB.open('gissmoe35',1); r.onupgradeneeded=()=>{ const d=r.result; if(!d.objectStoreNames.contains('films')) d.createObjectStore('films',{keyPath:'id',autoIncrement:true}); }; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); return dbP; }
 function tx(mode,fn){ return db().then(d=>new Promise((res,rej)=>{ const t=d.transaction('films',mode), s=t.objectStore('films'); let out; const r=fn(s); if(r) r.onsuccess=()=>{ out=r.result; }; t.oncomplete=()=>res(out); t.onerror=()=>rej(t.error); t.onabort=()=>rej(t.error); })); }
-X.films=()=>tx('readonly',s=>s.getAll()).then(L=>(L||[]).map(f=>({id:f.id,name:f.name,n:f.n,fps:f.fps,thumb:f.thumb,w:f.w,h:f.h,t:f.t})).sort((a,b)=>b.t-a.t));
+X.films=()=>tx('readonly',s=>s.getAll()).then(L=>(L||[]).map(f=>({id:f.id,name:f.name,n:f.n,fps:f.fps,thumb:f.thumb,w:f.w,h:f.h,t:f.t,music:f.music?f.music.name||'Lied':null})).sort((a,b)=>b.t-a.t));
 X.getFilm=id=>tx('readonly',s=>s.get(id));
 X.putFilm=f=>tx('readwrite',s=>s.put(f));
 X.delFilm=id=>tx('readwrite',s=>s.delete(id));
@@ -215,22 +215,47 @@ async function encodeGif(frames,W,H,fps,onProg){ /* frames: Array von Funktionen
 X._encodeGif=encodeGif;
 function blobB64(b){ return new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]||''); r.readAsDataURL(b); }); }
 /* Film (Datensatz aus IndexedDB oder aktueller Film {frames:[Blob|Canvas],bg,w,h,fps,name}) aufs Handy speichern */
-X.exportFilm=async function(f,prog){ const bgPaint=window.Giss33&&Giss33._bgPaint; const sc=Math.min(1,480/Math.max(f.w,f.h)); const W=Math.round(f.w*sc), H=Math.round(f.h*sc);
- const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d',{willReadFrequently:true}); const bg=document.createElement('canvas'); bg.width=W; bg.height=H; if(bgPaint) bgPaint(bg.getContext('2d'),f.bg||'weiss',W,H); else { const b=bg.getContext('2d'); b.fillStyle='#fff'; b.fillRect(0,0,W,H); }
- const fns=f.frames.map(fr=>async()=>{ x.clearRect(0,0,W,H); x.drawImage(bg,0,0); let img=fr; if(fr instanceof Blob) img=await createImageBitmap(fr); x.drawImage(img,0,0,W,H); if(img.close&&img!==fr) img.close(); return x.getImageData(0,0,W,H); });
- const gif=await encodeGif(fns,W,H,f.fps||6,prog); const name=('Giss-Moe '+(f.name||'Film')+' '+new Date().toISOString().slice(0,16).replace(/[T:]/g,'-')+'.gif').replace(/[^A-Za-z0-9_\-. ]/g,'_');
- const A=window.GissAndroid;
- if(A&&A.saveBegin){ A.saveBegin(name,'image/gif'); const b64=await blobB64(gif); const CH=512*1024; for(let i=0;i<b64.length;i+=CH){ if(!A.saveChunk(b64.slice(i,i+CH))) return {ok:false,err:'chunk'}; await wait(0); } const r=String(A.saveEnd()); if(r==='ok') return {ok:true,share:!!(A.canShare&&A.canShare()),size:gif.size}; return {ok:false,err:r}; }
- const a=document.createElement('a'); a.href=URL.createObjectURL(gif); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); return {ok:true,web:true,size:gif.size}; };
+X.saveFile=async function(blob,name,mime){ name=String(name).replace(/[^A-Za-z0-9_\-. ]/g,'_'); const A=window.GissAndroid;
+ if(A&&A.saveBegin){ A.saveBegin(name,mime); const b64=await blobB64(blob); const CH=512*1024; for(let i=0;i<b64.length;i+=CH){ if(!A.saveChunk(b64.slice(i,i+CH))) return {ok:false,err:'chunk'}; await wait(0); } const r=String(A.saveEnd()); if(r==='ok') return {ok:true,share:!!(A.canShare&&A.canShare()),size:blob.size}; return {ok:false,err:r}; }
+ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); return {ok:true,web:true,size:blob.size}; };
+const fname=(f,ext)=>('Giss-Moe '+(f.name||'Film')+' '+new Date().toISOString().slice(0,16).replace(/[T:]/g,'-')+'.'+ext).replace(/[^A-Za-z0-9_\-. ]/g,'_');
+/* GIF (ohne Ton) – jedes Bild mit seinem eigenen Hintergrund */
+X.exportFilm=async function(f,prog){ const G=window.Giss33; const sc=Math.min(1,480/Math.max(f.w,f.h)); const W=Math.round(f.w*sc), H=Math.round(f.h*sc);
+ const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d',{willReadFrequently:true});
+ const fns=f.frames.map((fr,i)=>async()=>{ x.clearRect(0,0,W,H); if(G&&G._bgCanvas) x.drawImage(G._bgCanvas(G.filmBg(f,i),W,H),0,0); else { x.fillStyle='#fff'; x.fillRect(0,0,W,H); } let img=fr; if(fr instanceof Blob) img=await createImageBitmap(fr); x.drawImage(img,0,0,W,H); if(img.close&&img!==fr) img.close(); return x.getImageData(0,0,W,H); });
+ const gif=await encodeGif(fns,W,H,f.fps||6,prog); return X.saveFile(gif,fname(f,'gif'),'image/gif'); };
+/* 3.6: Video mit Musik – wird live aufgenommen (Bild + Lied), dauert so lang wie das Video */
+X.exportVideo=async function(f,prog){ const G=window.Giss33; if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream) return {ok:false,err:'norec'};
+ const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']; const mt=types.find(t=>{ try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } }); if(!mt) return {ok:false,err:'norec'};
+ const sc=Math.min(1,640/Math.max(f.w,f.h)); const W=Math.round(f.w*sc/2)*2, H=Math.round(f.h*sc/2)*2; const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d');
+ let stream=cv.captureStream(0); let vt=stream.getVideoTracks()[0]; const manual=!!(vt&&vt.requestFrame); if(!manual){ stream=cv.captureStream(30); vt=stream.getVideoTracks()[0]; }
+ const m=f.music, n=f.frames.length, fps=f.fps||6; const secs=m&&(m.mode||'film')==='song'?Math.max(G.songDur(m),n/fps):n/fps; let song=null;
+ if(m){ const c=K.V.ctx; K.V.unlock(); if(!c||c.state!=='running') return {ok:false,err:'noctx'}; const md=c.createMediaStreamDestination(); song=G.songStart(m,{loop:true,dest:md,gain:0.75}); if(!song) return {ok:false,err:'noctx'}; md.stream.getAudioTracks().forEach(t=>stream.addTrack(t)); }
+ const chunks=[]; const rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:2500000,audioBitsPerSecond:128000}); rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+ const done=new Promise(res=>{ rec.onstop=res; });
+ const drawF=async k=>{ const j=k%n; x.clearRect(0,0,W,H); x.drawImage(G._bgCanvas(G.filmBg(f,j),W,H),0,0); const fr=f.frames[j]; if(fr){ let img=fr; if(fr instanceof Blob) img=await createImageBitmap(fr); x.drawImage(img,0,0,W,H); if(img.close&&img!==fr) img.close(); } if(manual) vt.requestFrame(); };
+ try{ rec.start(500); const t0=performance.now(); let k=0; await drawF(0);
+  while(true){ const el=(performance.now()-t0)/1000; if(prog) prog(Math.min(1,el/(secs+0.5))); if(el>=secs+0.4) break; const want=Math.floor(el*fps); if(want>=k){ k=want; await drawF(k); k++; } if(document.hidden){ throw new Error('hidden'); } await wait(Math.max(5,Math.min(80,(k/fps-(performance.now()-t0)/1000)*1000))); }
+  await drawF(k); await wait(150); } catch(e){ try{ rec.stop(); }catch(_){} if(song) song.stop(); return {ok:false,err:String(e&&e.message||e)}; }
+ if(song) song.stop(); rec.stop(); await done; stream.getTracks().forEach(t=>t.stop()); const blob=new Blob(chunks,{type:mt.split(';')[0]}); if(blob.size<2000) return {ok:false,err:'empty'};
+ return X.saveFile(blob,fname(f,mt.indexOf('mp4')>=0?'mp4':'webm'),mt.split(';')[0]); };
 /* Fortschritts-Fenster + Ergebnis für Kinder */
-X.exportUI=async function(f){ const ov=document.createElement('div'); ov.className='ex35'; ov.innerHTML='<div class="exb"><b>📲 Film kommt aufs Handy …</b><div class="pb"><div></div></div><p class="msg">Einen Moment bitte!</p><div class="btns"></div></div>'; document.body.appendChild(ov); ['pointerdown','pointerup','click'].forEach(ev=>ov.addEventListener(ev,e=>e.stopPropagation()));
- const bar=ov.querySelector('.pb div'), msg=ov.querySelector('.msg'), btns=ov.querySelector('.btns'); const close=()=>ov.remove();
- let r; try{ r=await X.exportFilm(f,p=>{ bar.style.width=Math.round(p*100)+'%'; }); }catch(e){ console.error(e); r={ok:false,err:String(e)}; }
+X.exportUI=async function(f,mode){ const G=window.Giss33; const ov=document.createElement('div'); ov.className='ex35'; document.body.appendChild(ov); ['pointerdown','pointerup','click'].forEach(ev=>ov.addEventListener(ev,e=>e.stopPropagation())); const close=()=>ov.remove();
+ if(f.music&&!mode){ ov.innerHTML='<div class="exb"><b>📲 Was soll aufs Handy?</b><p class="msg">Dein Film hat Musik 🎵</p><div class="btns" style="flex-direction:column"></div></div>'; const bt=ov.querySelector('.btns');
+  [['🎬 Video mit Musik','video'],['🖼️ GIF ohne Musik','gif'],['🎧 Nur das Lied','wav']].forEach(([t,m])=>{ const b=document.createElement('button'); b.textContent=t; b.onclick=()=>{ close(); X.exportUI(f,m); }; bt.appendChild(b); }); const c=document.createElement('button'); c.textContent='Abbrechen'; c.onclick=close; bt.appendChild(c); return; }
+ mode=mode||'gif'; ov.innerHTML='<div class="exb"><b>'+(mode==='video'?'🎬 Dein Video wird aufgenommen …':mode==='wav'?'🎧 Dein Lied wird gespeichert …':'📲 Film kommt aufs Handy …')+'</b><div class="pb"><div></div></div><p class="msg">'+(mode==='video'?'Bitte warten, das dauert so lang wie das Video. Nicht wegwischen!':'Einen Moment bitte!')+'</p><div class="btns"></div></div>';
+ const bar=ov.querySelector('.pb div'), msg=ov.querySelector('.msg'), btns=ov.querySelector('.btns');
+ let r; try{ const pr=p=>{ bar.style.width=Math.round(p*100)+'%'; };
+  if(mode==='video'){ K.st.busy=true; r=await X.exportVideo(f,pr); }
+  else if(mode==='wav'){ K.V.unlock(); const m=f.music, secs=Math.min(600,Math.max(G.songDur(m),(m.mode||'film')==='film'?f.n/(f.fps||6):0)+1.2); const blob=await G.songWav(m,secs); r=await X.saveFile(blob,fname({name:m.name||f.name},'wav'),'audio/wav'); }
+  else r=await X.exportFilm(f,pr); }catch(e){ console.error(e); r={ok:false,err:String(e)}; }
  bar.style.width='100%';
- if(r.ok){ ov.querySelector('b').textContent='✅ Gespeichert!'; msg.innerHTML=r.web?'Der Film wurde heruntergeladen.':'Dein Film ist jetzt in der <b>Galerie</b> im Ordner <b>„Giss-Moe“</b>.'; clipW('Dein Film ist jetzt auf dem Handy!'); try{ K.V.chime(); }catch(e){}
+ if(r.ok){ const what=mode==='wav'?'Das Lied':mode==='video'?'Dein Video':'Dein Film'; ov.querySelector('b').textContent='✅ Gespeichert!'; msg.innerHTML=r.web?what+' wurde heruntergeladen.':what+' ist jetzt '+(mode==='wav'?'auf dem Handy im Ordner <b>Musik › Giss-Moe</b>.':mode==='video'?'in der <b>Galerie</b> im Ordner <b>„Giss-Moe“</b> (Filme).':'in der <b>Galerie</b> im Ordner <b>„Giss-Moe“</b>.'); clipW('Dein Film ist jetzt auf dem Handy!'); try{ K.V.chime(); }catch(e){}
   if(r.share){ const s=document.createElement('button'); s.textContent='📤 Teilen'; s.onclick=()=>{ try{ GissAndroid.shareLast(); }catch(e){} }; btns.appendChild(s); } }
  else if(r.err==='perm'){ ov.querySelector('b').textContent='🔓 Bitte erlauben'; msg.textContent='Erlaube Giß-Moe das Speichern und tippe dann nochmal auf „Aufs Handy“.'; }
+ else if(r.err==='norec'||r.err==='noctx'||r.err==='empty'){ ov.querySelector('b').textContent='😕 Video geht hier nicht'; msg.textContent=r.err==='norec'?'Dieses Handy kann leider kein Video mit Ton aufnehmen. Du kannst das GIF ohne Musik oder nur das Lied speichern.':'Der Ton war gerade nicht bereit. Tippe nochmal auf „Aufs Handy“.'; if(r.err==='norec'){ const g=document.createElement('button'); g.textContent='🖼️ GIF'; g.onclick=()=>{ close(); X.exportUI(f,'gif'); }; btns.appendChild(g); const w=document.createElement('button'); w.textContent='🎧 Lied'; w.onclick=()=>{ close(); X.exportUI(f,'wav'); }; btns.appendChild(w); } }
  else { ov.querySelector('b').textContent='😕 Hat nicht geklappt'; msg.textContent='Bitte nochmal versuchen.'; }
+ if(mode==='video'){ K.st.busy=false; }
  const ok=document.createElement('button'); ok.textContent='OK'; ok.className='ok'; ok.onclick=close; btns.appendChild(ok); };
 
 /* ---------- Liste „Meine Filme“ ---------- */
@@ -238,7 +263,7 @@ X.openList=async function(opts){ opts=opts||{}; await migrate(); const L=await X
  ov.innerHTML='<div class="hd"><b>📂 Meine Filme</b><button class="x">✕</button></div><div class="lst"></div>'; document.body.appendChild(ov); const lst=ov.querySelector('.lst');
  ov.querySelector('.x').onclick=()=>ov.remove();
  if(!L.length){ lst.innerHTML='<p class="empty">Noch keine Filme gespeichert.<br>Mal einen Film und tippe auf <b>💾 Speichern</b>!</p>'; return; }
- L.forEach(f=>{ const c=document.createElement('div'); c.className='card'; c.innerHTML='<img alt=""><div class="inf"><b></b><small>'+f.n+' Bilder · '+new Date(f.t).toLocaleDateString('de-DE')+'</small></div><div class="act"><button class="op">✏️ Öffnen</button><button class="ki">🍿 Kino</button><button class="ph">📲 Aufs Handy</button><button class="de">🗑️</button></div>';
+ L.forEach(f=>{ const c=document.createElement('div'); c.className='card'; c.innerHTML='<img alt=""><div class="inf"><b></b><small>'+f.n+' Bilder'+(f.music?' · 🎵':'')+' · '+new Date(f.t).toLocaleDateString('de-DE')+'</small></div><div class="act"><button class="op">✏️ Öffnen</button><button class="ki">🍿 Kino</button><button class="ph">📲 Aufs Handy</button><button class="de">🗑️</button></div>';
   c.querySelector('img').src=f.thumb||''; c.querySelector('b').textContent=f.name; lst.appendChild(c);
   c.querySelector('.op').onclick=()=>{ ov.remove(); if(opts.onOpen) opts.onOpen(f.id); else Giss33.openFilm(f.id); };
   c.querySelector('.ki').onclick=()=>{ ov.remove(); X.openKino(f.id); };
@@ -255,17 +280,16 @@ function kinoLayout(){ if(!kino) return; const o=kino.o, img=kino.img; const cw=
  const sx=ox+SCR.x0*s, sy=oy+SCR.y0*s, sw=(SCR.x1-SCR.x0)*s, sh=(SCR.y1-SCR.y0)*s; Object.assign(kino.scr.style,{left:sx+'px',top:sy+'px',width:sw+'px',height:sh+'px'});
  kino.cv.width=Math.round(sw*Math.min(2,devicePixelRatio||1)); kino.cv.height=Math.round(sh*Math.min(2,devicePixelRatio||1)); draw(); }
 function draw(){ if(!kino) return; const x=kino.cv.getContext('2d'), W=kino.cv.width, H=kino.cv.height; x.fillStyle='#111'; x.fillRect(0,0,W,H); const f=kino.film; if(!f){ x.fillStyle='rgba(255,240,210,.85)'; x.font='bold '+Math.round(H*0.08)+'px system-ui'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(kino.list&&kino.list.length?'Wähle einen Film 🎬':'Noch keine Filme 🎬',W/2,H/2); return; }
- const s=Math.min(W/f.w,H/f.h), dw=f.w*s, dh=f.h*s, dx=(W-dw)/2, dy=(H-dh)/2; x.drawImage(kino.bg,dx,dy,dw,dh); const im=kino.cache.get(kino.i); if(im) x.drawImage(im,dx,dy,dw,dh);
+ const s=Math.min(W/f.w,H/f.h), dw=f.w*s, dh=f.h*s, dx=(W-dw)/2, dy=(H-dh)/2; x.drawImage(window.Giss33._bgCanvas(Giss33.filmBg(f,kino.i),f.w,f.h),dx,dy,dw,dh); const im=kino.cache.get(kino.i); if(im) x.drawImage(im,dx,dy,dw,dh);
  /* sanfter Leinwand-Schimmer */ const gr=x.createRadialGradient(W/2,H/2,H*0.2,W/2,H/2,H*0.8); gr.addColorStop(0,'rgba(255,255,255,0)'); gr.addColorStop(1,'rgba(0,0,0,.25)'); x.fillStyle=gr; x.fillRect(0,0,W,H);
  const p=kino.o.querySelector('.prog div'); if(p) p.style.width=((kino.i+1)/f.n*100)+'%'; }
 async function frameImg(i){ const f=kino&&kino.film; if(!f) return null; if(kino.cache.has(i)) return kino.cache.get(i); const b=f.frames[i]; if(!b) return null; try{ const im=await createImageBitmap(b); if(kino&&kino.film===f){ kino.cache.set(i,im); if(kino.cache.size>14){ for(const k of kino.cache.keys()){ if(Math.abs(k-i)>5&&k!==0){ const v=kino.cache.get(k); v&&v.close&&v.close(); kino.cache.delete(k); if(kino.cache.size<=12) break; } } } } return im; }catch(e){ return null; } }
 async function loadFilm(id){ if(!kino) return; stopPlay(); kino.cache.forEach(v=>v&&v.close&&v.close()); kino.cache.clear(); const f=await X.getFilm(id); if(!f||!kino) return; kino.film=f; kino.id=id; kino.i=0;
- const bg=document.createElement('canvas'); bg.width=f.w; bg.height=f.h; const bp=window.Giss33&&Giss33._bgPaint; if(bp) bp(bg.getContext('2d'),f.bg||'weiss',f.w,f.h); kino.bg=bg;
- kino.o.querySelector('.ttl').textContent=f.name; kino.o.querySelectorAll('.chips button').forEach(b=>b.classList.toggle('on',+b.dataset.id===id)); await frameImg(0); draw(); }
-function stopPlay(){ if(!kino) return; kino.play=false; clearTimeout(kino.timer); const b=kino.o.querySelector('.pp'); if(b) b.textContent='▶️'; }
-async function startPlay(){ if(!kino||!kino.film) return; if(kino.film.n<1) return; kino.play=true; kino.o.querySelector('.pp').textContent='⏸️'; curtains(true); const f=kino.film;
+  kino.o.querySelector('.ttl').textContent=f.name; kino.o.querySelectorAll('.chips button').forEach(b=>b.classList.toggle('on',+b.dataset.id===id)); await frameImg(0); draw(); }
+function stopPlay(){ if(!kino) return; kino.play=false; clearTimeout(kino.timer); if(kino.song){ kino.song.stop(); kino.song=null; } const b=kino.o.querySelector('.pp'); if(b) b.textContent='▶️'; }
+async function startPlay(){ if(!kino||!kino.film) return; if(kino.film.n<1) return; kino.play=true; kino.o.querySelector('.pp').textContent='⏸️'; curtains(true); const f=kino.film; const mus=f.music; const songGo=()=>{ if(kino.song){ kino.song.stop(); kino.song=null; } if(mus&&kino.play){ try{ K.V.unlock(); }catch(e){} kino.song=Giss33.songStart(mus,{loop:true}); } }; songGo();
  const step=async()=>{ if(!kino||!kino.play||kino.film!==f) return; if(document.hidden||(window.Giss33&&Giss33.isPaused&&Giss33.isPaused())){ stopPlay(); return; } const t0=performance.now(); await frameImg(kino.i); draw(); frameImg((kino.i+1)%f.n); frameImg((kino.i+2)%f.n);
-  const last=kino.i===f.n-1; kino.i=(kino.i+1)%f.n; if(last){ kino.loops=(kino.loops||0)+1; } kino.timer=setTimeout(step,Math.max(10,1000/(f.fps||6)-(performance.now()-t0))); }; step(); }
+  const last=kino.i===f.n-1; kino.i=(kino.i+1)%f.n; if(last){ kino.loops=(kino.loops||0)+1; if(mus&&(mus.mode||'film')==='film') songGo(); } kino.timer=setTimeout(step,Math.max(10,1000/(f.fps||6)-(performance.now()-t0))); }; step(); }
 function curtains(open){ if(!kino) return; kino.o.classList.toggle('open',!!open); }
 function nav(d){ if(!kino||!kino.list.length) return; let j=kino.list.findIndex(f=>f.id===kino.id); j=(j+d+kino.list.length)%kino.list.length; const wasPlay=kino.play; loadFilm(kino.list[j].id).then(()=>{ if(wasPlay) startPlay(); }); }
 X.openKino=async function(id){ await migrate(); if(!kino){ const o=document.createElement('div'); o.id='kino35'; ['pointerdown','pointerup','click'].forEach(ev=>o.addEventListener(ev,e=>e.stopPropagation()));
@@ -307,7 +331,7 @@ const CSS=`#kino35{position:fixed;inset:0;z-index:40;display:none;overflow:hidde
 .fl35 .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(180deg,#f2c27c,#d89a5a);box-shadow:0 2px 8px rgba(0,0,0,.2)}.fl35 .hd b{flex:1;font:700 22px "Kalam",system-ui}
 .fl35 button{font:700 15px system-ui;border-radius:14px;border:2px solid #e0c3a0;background:#fff;color:#3a2212;padding:8px 10px;min-height:46px}.fl35 .x{border-radius:50%;width:46px;padding:0;font-size:20px}
 .fl35 .lst{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px}.fl35 .empty{text-align:center;font:600 18px system-ui;margin-top:30%;line-height:1.5}
-.fl35 .card{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border-radius:18px;padding:8px;box-shadow:0 3px 10px rgba(120,70,20,.15)}
+.fl35 .card{width:auto;height:auto;flex:none;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border-radius:18px;padding:8px;box-shadow:0 3px 10px rgba(120,70,20,.15)}
 .fl35 .card img{width:84px;height:64px;object-fit:cover;border-radius:12px;background:#f3e3cc}.fl35 .inf{flex:1;min-width:120px}.fl35 .inf b{display:block;font-size:18px}.fl35 .inf small{opacity:.7}
 .fl35 .act{display:flex;gap:6px;flex-wrap:wrap;width:100%}.fl35 .act button{flex:1}.fl35 .card.ask .de{background:#ffdddd;border-color:#e57373}
 .ex35{position:fixed;inset:0;z-index:70;background:rgba(20,10,5,.6);display:flex;align-items:center;justify-content:center}
