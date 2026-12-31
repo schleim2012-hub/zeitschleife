@@ -273,11 +273,11 @@ W.tick=function(dt,t){ /* 3.1: Kleidung atmet mit dem Fell mit (sonst schaut das
  const u=W.unlocks(); if(u.length){ (async()=>{ for(const m of u){ K.toast(m); try{ K.V.chime&&K.V.chime(); }catch(e){} await wait(400); K.say('Oh! Was Neues zum Anziehen!'); await wait(3300); } if(pan) mark(); })(); } };
 
 const cur={hat:null,glasses:null,neck:null,body:null,feet:null,back:null,ears:null,costume:null};
-function wear(slot,id,silent){ const S=SLOTS[slot]; if(cur[slot]){ const x=cur[slot].userData.extra; if(x&&x.parent) x.parent.remove(x); cur[slot].parent.remove(cur[slot]); cur[slot]=null; }
+function wear(slot,id,silent){ const S=SLOTS[slot]; if(!S||!ITEMS[slot]) return; if(cur[slot]){ const x=cur[slot].userData.extra; if(x&&x.parent) x.parent.remove(x); cur[slot].parent.remove(cur[slot]); cur[slot]=null; }
  if(id&&slot==='costume') ['hat','body','back'].forEach(o=>{ if(K.M.wear&&K.M.wear[o]) wear(o,null,true); });
  if(id&&slot!=='costume'&&/^(hat|body|back)$/.test(slot)&&K.M.wear&&K.M.wear.costume) wear('costume',null,true);
  K.M.wear=K.M.wear||{}; K.M.wear[slot]=id||null; K.save(); if((slot==='hat'||slot==='costume')&&window.GissHair&&GissHair.refresh) setTimeout(()=>GissHair.refresh(),0); if(!id) return;
- const it=ITEMS[slot].find(x=>x.id===id); if(!it) return; const inner=it.make(); const g=new THREE.Group(); g.add(inner); g.position.fromArray(S.pos()); g.rotation.set(...S.rot);
+ const it=ITEMS[slot].find(x=>x.id===id); if(!it) return; let inner; try{ inner=it.make(); }catch(e){ console.error('wear make',slot,id,e); return; } const g=new THREE.Group(); g.add(inner); g.position.fromArray(S.pos()); g.rotation.set(...S.rot);
  if(slot==='neck'&&id==='fliege') inner.position.set(0,0.0,0.25); else if(slot==='neck') inner.position.y=-0.02;
  (S.parent==='head'?K.G.head:K.G.root).add(g); cur[slot]=g; const SC=S.sc||1;
  const hp=inner.getObjectByName('H'); let hg=null; if(hp){ inner.remove(hp); hg=new THREE.Group(); hg.add(hp); K.G.head.add(hg); g.userData.extra=hg; }
@@ -385,7 +385,7 @@ W.openWimmel=async()=>{ const k=K; document.querySelectorAll('.panel.show').forE
  moeSpr=snapMoe(); k.st.wimmel=true; wui.classList.add('show'); startLevel(Math.max(1,K.M.wimmelLv?Math.min(K.M.wimmelLv,9):1)); clip('Such mich!'); };
 W.closeWimmel=()=>{ K.st.wimmel=false; wui.classList.remove('show'); wm=null; K.interact(); K.rest(); };
 addEventListener('resize',()=>{ if(!wm) return; const dpr=wm.dpr; wm.cv.width=Math.round(innerWidth*dpr); wm.cv.height=Math.round(innerHeight*dpr); wm.minS=Math.min(innerWidth/wm.sc.Wd,innerHeight/wm.sc.Ht); clamp(); req(); });
-W.init=function(k){ K=k; THREE=k.THREE; if(!document.getElementById('wlockcss')){ const st=document.createElement('style'); st.id='wlockcss'; st.textContent='.wi{position:relative}.wi em{font:700 10px system-ui;font-style:normal;opacity:.8}.wi.lock i{filter:grayscale(1) opacity(.45)}.wi.lock span{opacity:.5}.wi.lock::after{content:"🔒";position:absolute;top:4px;right:6px;font-size:18px}'; document.head.appendChild(st); } buildPanel(); buildWui(); const w=K.M.wear||{}; for(const s in w) if(w[s]) wear(s,w[s],true);
+W.init=function(k){ K=k; THREE=k.THREE; if(!document.getElementById('wlockcss')){ const st=document.createElement('style'); st.id='wlockcss'; st.textContent='.wi{position:relative}.wi em{font:700 10px system-ui;font-style:normal;opacity:.8}.wi.lock i{filter:grayscale(1) opacity(.45)}.wi.lock span{opacity:.5}.wi.lock::after{content:"🔒";position:absolute;top:4px;right:6px;font-size:18px}'; document.head.appendChild(st); } buildPanel(); buildWui(); const w=K.M.wear||{}; for(const s in w) if(w[s]) try{ wear(s,w[s],true); }catch(e){ console.error('wear init',s,w[s],e); }
  if(!K.M.halloSeen) setTimeout(()=>{ if(K.st.busy||K.st.game||K.M.halloSeen) return; K.M.halloSeen=1; K.save(); K.toast('🎃 Neu im Kleiderschrank: Halloween-Kostüme! 👻'); try{ K.V.chime&&K.V.chime(); }catch(e){} K.say('Juhu! Im Kleiderschrank sind Halloween-Kostüme! Schau mal rein!'); },9000); };
 W._={wear,get wm(){return wm;},found,pick};
 window.GissWear=W;

@@ -2,7 +2,7 @@
    Gedichte, Moe Jump (Türchen 24), Silvester (31.12.–1.1.), Winter-Kleidung, mehr Moe-Geräusche. */
 (function(){
 'use strict';
-let K=null, THREE=null, T=window.AFRAME&&AFRAME.THREE; const X={};
+let K=null, THREE=null, T=window.AFRAME&&AFRAME.THREE; const X={}; const KK=()=>K||(window.GM&&GM.k);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const WL=window.GissWear&&GissWear.lib, GF=window.GissFun;
 /* ---------- Datum (nur das echte Gerätedatum) ---------- */
@@ -12,10 +12,18 @@ function silvester(){ const d=D(), m=d.getMonth(), g=d.getDate(); return (m===11
 function today(){ const d=D(); if(d.getMonth()===0&&d.getDate()<=6) return 25; return d.getMonth()===11?d.getDate():0; }
 const canOpen=n=>season()&&today()>=n;
 const sYear=()=>{ const d=D(); return d.getMonth()===0?d.getFullYear()-1:d.getFullYear(); };
-function XS(){ const M=K.M; let x=M.xm; if(!x){ x=M.xm={seed:(Math.random()*1e9)|0,open:{},got:{},hi:0,year:sYear()}; }
+function XS(){ const kk=KK(); const M=kk&&kk.M; if(!M) return {open:{},got:{},hi:0,year:sYear()}; let x=M.xm; if(!x){ x=M.xm={seed:(Math.random()*1e9)|0,open:{},got:{},hi:0,year:sYear()}; }
  if(season()&&x.year!==sYear()){ x.year=sYear(); x.open={}; x.plan=null; x.seed=(Math.random()*1e9)|0; }
- x.open=x.open||{}; x.got=x.got||{}; return x; }
-const own=id=>!!(K&&XS().got[id]);
+ x.open=x.open||{}; x.got=x.got||{};
+ if(x.plan&&x.plan.length===25){ for(const k in x.open){ if(!x.open[k]) continue; const p=x.plan[+k]; if(!p) continue; if(p.t==='food') x.got['f_'+p.id]=1; else if(p.t==='wear') x.got[p.id]=1; else if(p.t==='jump') x.jump=1; } }
+ if(!x.mig361){ const d=D(), pastXmas=d.getFullYear()>2026||(d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()>=24);
+  const existing=(M.born&&(Date.now()-M.born>86400000))||(M.learned>0)||Object.keys(x.open).length>0||Object.keys(x.got).length>0;
+  if(existing||pastXmas){ ['nikomuetze','nikobart','nikomantel','nikostiefel'].forEach(id=>{ x.got[id]=1; });
+   FOODS.forEach(f=>{ x.got['f_'+f.id]=1; }); x.jump=1;
+   if(silvester()||x.got.silvester){ x.got.silvester=1; x.got.f_kindersekt=1; }
+   x.mig361=1; if(kk&&kk.save) try{ kk.save(); }catch(e){} } }
+ return x; }
+const own=id=>{ const kk=KK(); if(!kk||!kk.M) return false; return !!(XS().got[id]); };
 function rng(s){ return ()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 function shuf(a,r){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 /* ---------- Sounds (ElevenLabs, test/lib/giss/xmas/) ---------- */
@@ -78,7 +86,7 @@ function wearItems(){ const L=WL; if(!L||!L.ITEMS) return; const {ITEMS,std,tex,
    const tin=new T.Group(); for(let i=0;i<9;i++){ const f=new T.Mesh(new T.ConeGeometry(0.006,0.06,4),mat([0xff5fa2,0x5fd7ff,0xffe27a][i%3],{metalness:0.8,roughness:0.2})); f.position.set(-0.06+(i%3)*0.008,0.05+Math.floor(i/3)*0.006,0.1); f.rotation.z=PI+(i-4)*0.18; tin.add(f); } g.add(tin);
    g.rotation.z=-0.12; return g; }},silLock('silvesterhut')));
  /* --- Brille: Sternenbrille (Silvester) --- */
- fh('glasses',0,Object.assign({id:'sternbrille',e:'🌟',n:'Glitzer-Sternbrille',say:'Ich sehe Sterne!',make(){ const g=new T.Group(); const E=(K.G.LM&&K.G.LM.eyeL)||[-0.1036,0.6911,0.2406]; const dx=Math.abs(E[0])*1.06;
+ fh('glasses',0,Object.assign({id:'sternbrille',e:'🌟',n:'Glitzer-Sternbrille',say:'Ich sehe Sterne!',make(){ const g=new T.Group(); const kk=KK(), E=(kk&&kk.G&&kk.G.LM&&kk.G.LM.eyeL)||[-0.1036,0.6911,0.2406]; const dx=Math.abs(E[0])*1.06;
    const gold=mat(0xf5c84c,{metalness:0.9,roughness:0.2,clearcoat:1}), lens=new T.MeshPhysicalMaterial({color:0xff7ac8,transparent:true,opacity:0.32,roughness:0.05,transmission:0,side:T.DoubleSide});
    const star=(R,r)=>{ const s=new T.Shape(); for(let i=0;i<10;i++){ const rr=i%2?r:R, a=i/10*PI*2; s[i?'lineTo':'moveTo'](Math.sin(a)*rr,Math.cos(a)*rr); } s.closePath(); return s; };
    [-1,1].forEach(s=>{ const outer=star(0.082,0.045), hole=star(0.066,0.033); outer.holes.push(hole); const fr=new T.Mesh(new T.ExtrudeGeometry(outer,{depth:0.008,bevelEnabled:true,bevelSize:0.003,bevelThickness:0.003,bevelSegments:1}),gold); fr.position.set(s*dx,0,0); g.add(fr);
@@ -544,7 +552,7 @@ async function knallerbsen(){ const k=K, H=GF.H; const t=k.begin(); k.rest(); k.
  for(let i=0;i<n;i++){ setTimeout(()=>{ if(!k.alive(t)) return; const e=document.createElement('div'); e.className='xerbse'; const tx=innerWidth*(0.18+Math.random()*0.64), ty=innerHeight*(0.74+Math.random()*0.12);
    e.style.left=hand[0]+'px'; e.style.top=hand[1]+'px'; document.body.appendChild(e); const T0=performance.now(), D=520+Math.random()*180, h=90+Math.random()*80;
    const fly=()=>{ const p=Math.min(1,(performance.now()-T0)/D); e.style.left=(hand[0]+(tx-hand[0])*p)+'px'; e.style.top=(hand[1]+(ty-hand[1])*p-Math.sin(p*Math.PI)*h)+'px';
-    if(p<1) requestAnimationFrame(fly); else { e.remove(); if(X33&&X33.sfx) X33.sfx('knack',0.5+Math.random()*0.25,{rate:0.9+Math.random()*0.5}); else S('crack',0.35);
+    if(p<1) requestAnimationFrame(fly); else { e.remove(); if(X33&&X33.sfx) X33.sfx('knack',0.65+Math.random()*0.2,{rate:0.92+Math.random()*0.26}); else S('crack',0.35);
      H.pf('✨',[tx,ty],{n:1,dy:-30,sx:30,s0:.4,s1:1.4,fs:20,d:0.6}); H.pf(['⭐','✨','💫'][i%3],[tx,ty],{n:2,dy:-60,sx:70,s0:.3,s1:0.9,fs:14,d:0.8,gap:40}); k.A.blush=0.6; k.A.hop=0.35; setTimeout(()=>{ if(k.alive(t)) k.A.hop=0; },160); } };
    requestAnimationFrame(fly); if(i===0){ k.A.hy=-0.15; } },i*(260+Math.random()*140)); }
  await wait(n*330+900); if(!k.alive(t)) return; k.A.lookY=0; k.A.hz=0;
@@ -562,7 +570,7 @@ function newYearCheck(){ const d=D(); const ny=d.getMonth()===0&&d.getDate()===1
 /* ---------- Chips, Menü, Init ---------- */
 let chipC=null, chipS=null, lastSeason=null, lastSil=null;
 function updChip(){ if(!chipC) return; const x=XS(), td=Math.min(24,today()); let due=false; for(let n=1;n<=td;n++) if(!x.open[n]) due=true; chipC.classList.toggle('due',due&&season()); }
-function seasonUpd(){ const s=season(), sv=silvester(); if(s!==lastSeason){ lastSeason=s; chipC.style.display=s?'':'none'; } if(sv!==lastSil){ lastSil=sv; chipS.style.display=sv?'':'none'; if(dim) dim.classList.toggle('on',sv); if(sv){ fwInit(); dim.classList.add('on'); const x=XS(); if(!x.got.silvester){ x.got.silvester=1; K.save(); setTimeout(()=>{ K.toast('🎆 Neu im Kleiderschrank: Silvester-Outfit!'); },2500); } } } updChip(); }
+function seasonUpd(){ const s=season(), sv=silvester(); if(s!==lastSeason){ lastSeason=s; chipC.style.display=s?'':'none'; } if(sv!==lastSil){ lastSil=sv; chipS.style.display=sv?'':'none'; if(dim) dim.classList.toggle('on',sv); if(sv){ fwInit(); dim.classList.add('on'); const x=XS(); if(!x.got.silvester||!x.got.f_kindersekt){ const first=!x.got.silvester; x.got.silvester=1; x.got.f_kindersekt=1; K.save(); if(first) setTimeout(()=>{ K.toast('🎆 Neu im Kleiderschrank: Silvester-Outfit!'); },2500); } } } updChip(); }
 X.tick=function(dt,t){ if(!K) return; if(!sndLoading&&K.V.ctx) loadSnd(); const now=performance.now(); if(!X._sc||now-X._sc>5000){ X._sc=now; seasonUpd(); }
  if(silvester()&&!K.st.wimmel&&now>fwNext&&K.st.mode!=='sleep'){ fwNext=now+2500+Math.random()*5000; launch({gain:0.22,quiet:Math.random()<0.4}); if(Math.random()<0.25) setTimeout(()=>launch({quiet:true}),300); }
  if(fw&&(fwR.length||fwP.length||silvester())) fwTick(Math.min(0.05,dt||0.016)); spkTick(dt); if(silvester()){ countdownTick(); newYearCheck(); } };
